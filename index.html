@@ -1142,6 +1142,12 @@ async function apiPost(payload) {
   } finally {
     setTimeout(() => form.remove(), 1500);
   }
+
+  // Logout tidak perlu verifikasi perubahan Google Sheets. Token lokal langsung
+  // dihapus oleh logoutAdmin(), sementara permintaan pencabutan token dikirim ke backend.
+  if (payload.action === 'logoutAdmin') {
+    return { ok: true, submitted: true };
+  }
   return await verifyApiPost(payload);
 }
 
