@@ -1229,7 +1229,7 @@ async function verifyApiPost(payload) {
   throw new Error('Server belum mengonfirmasi penyimpanan. ' + detail);
 }
 
-async function apiPost(payload) {
+async async function apiPost(payload) {
   payload = { ...payload };
   if (payload.action !== 'loginAdmin' && payload.action !== 'logoutAdmin') {
     if (!adminToken) throw new Error('Silakan login sebagai Admin terlebih dahulu.');
