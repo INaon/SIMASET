@@ -1092,12 +1092,14 @@ async function verifyApiPost(payload) {
     await sleepMs(attempt === 0 ? 900 : 700);
     if (action === 'syncAssets' || action === 'bulkImport') {
       lastResult = await apiGet('listAssets');
-      const expected = Array.isArray(payload.assets) ? payload.assets : [];
+      const expected = Array.isArray(payload.assets) ? payload.assets.filter(a => a && a.id) : [];
       const actual = Array.isArray(lastResult.data) ? lastResult.data : [];
-      const expectedIds = new Set(expected.filter(a => a && a.id).map(a => String(a.id)));
-      const actualIds = new Set(actual.filter(a => a && a.id).map(a => String(a.id)));
-      const verified = lastResult.ok && expectedIds.size === actualIds.size &&
-        [...expectedIds].every(id => actualIds.has(id));
+      const byId = new Map(actual.map(a => [String(a.id), a]));
+      const fields = ['kib','kategori','kode','reg','nama','merk','ukuran','bahan','tahun','asal','harga','kondisi','lokasi','pj','polisi','bpkb','rangka','mesin','ket'];
+      const verified = lastResult.ok && expected.every(item => {
+        const saved = byId.get(String(item.id));
+        return saved && fields.every(key => String(saved[key] ?? '') === String(item[key] ?? ''));
+      }) && (action === 'syncAssets' || actual.length === expected.length);
       if (verified) return {ok:true, verified:true, count:actual.length};
     } else if (action === 'deleteAsset') {
       lastResult = await apiGet('listAssets');
@@ -1106,8 +1108,12 @@ async function verifyApiPost(payload) {
     } else if (action === 'upsertAsset') {
       lastResult = await apiGet('listAssets');
       const actual = Array.isArray(lastResult.data) ? lastResult.data : [];
-      const found = actual.find(a => String(a.id) === String(payload.asset && payload.asset.id));
-      if (lastResult.ok && found) return {ok:true, verified:true, id:found.id};
+      const expected = payload.asset || {};
+      const found = actual.find(a => String(a.id) === String(expected.id));
+      const fields = ['kib','kategori','kode','reg','nama','merk','ukuran','bahan','tahun','asal','harga','kondisi','lokasi','pj','polisi','bpkb','rangka','mesin','ket'];
+      if (lastResult.ok && found && fields.every(key => String(found[key] ?? '') === String(expected[key] ?? ''))) {
+        return {ok:true, verified:true, id:found.id};
+      }
     } else if (action === 'saveSettings') {
       lastResult = await apiGet('getSettings');
       if (lastResult.ok && Object.keys(payload.settings || {}).every(k => String(lastResult.data[k]) === String(payload.settings[k]))) {
