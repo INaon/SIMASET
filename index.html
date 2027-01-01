@@ -1283,7 +1283,7 @@ async async function apiPost(payload) {
   return await verifyApiPost(payload);
 }
 
-async function loadRemoteDatabase() {
+async async function loadRemoteDatabase() {
   try {
     const result = await apiGet('listAssets');
     if (!result || !result.ok || !Array.isArray(result.data)) throw new Error(result?.error || 'Respons database tidak valid.');
