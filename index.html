@@ -1044,25 +1044,64 @@ function apiGet(action) {
   });
 }
 
-// Apps Script ContentService POST diakses melalui form-urlencoded + iframe agar tidak terkena CORS preflight.
-function apiPost(payload) {
-  return new Promise((resolve, reject) => {
-    const frameName = 'simaset_post_frame';
-    let frame = document.getElementById(frameName);
-    if (!frame) {
-      frame = document.createElement('iframe'); frame.name = frameName; frame.id = frameName;
-      frame.style.display = 'none'; document.body.appendChild(frame);
+// Apps Script ContentService POST dikirim melalui form + iframe untuk menghindari CORS preflight.
+// Karena respons iframe lintas-domain tidak dapat dibaca, setiap penulisan WAJIB diverifikasi
+// dengan membaca ulang data melalui endpoint JSONP sebelum aplikasi menyatakan berhasil.
+function sleepMs(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function verifyApiPost(payload) {
+  const action = payload && payload.action;
+  let lastResult = null;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await sleepMs(attempt === 0 ? 900 : 700);
+    if (action === 'syncAssets' || action === 'bulkImport') {
+      lastResult = await apiGet('listAssets');
+      const expected = Array.isArray(payload.assets) ? payload.assets : [];
+      const actual = Array.isArray(lastResult.data) ? lastResult.data : [];
+      const expectedIds = new Set(expected.filter(a => a && a.id).map(a => String(a.id)));
+      const actualIds = new Set(actual.filter(a => a && a.id).map(a => String(a.id)));
+      const verified = lastResult.ok && expectedIds.size === actualIds.size &&
+        [...expectedIds].every(id => actualIds.has(id));
+      if (verified) return {ok:true, verified:true, count:actual.length};
+    } else if (action === 'deleteAsset') {
+      lastResult = await apiGet('listAssets');
+      const actual = Array.isArray(lastResult.data) ? lastResult.data : [];
+      if (lastResult.ok && !actual.some(a => String(a.id) === String(payload.id))) return {ok:true, verified:true};
+    } else if (action === 'upsertAsset') {
+      lastResult = await apiGet('listAssets');
+      const actual = Array.isArray(lastResult.data) ? lastResult.data : [];
+      const found = actual.find(a => String(a.id) === String(payload.asset && payload.asset.id));
+      if (lastResult.ok && found) return {ok:true, verified:true, id:found.id};
+    } else if (action === 'saveSettings') {
+      lastResult = await apiGet('getSettings');
+      if (lastResult.ok && Object.keys(payload.settings || {}).every(k => String(lastResult.data[k]) === String(payload.settings[k]))) {
+        return {ok:true, verified:true};
+      }
+    } else {
+      throw new Error('Aksi POST tidak dikenal: ' + action);
     }
-    const form = document.createElement('form');
-    form.method = 'POST'; form.action = SIMASET_API_URL; form.target = frameName; form.style.display = 'none';
-    const input = document.createElement('input'); input.name = 'payload'; input.value = JSON.stringify(payload); form.appendChild(input);
-    document.body.appendChild(form);
-    let settled = false;
-    const finish = (ok) => { if (settled) return; settled=true; form.remove(); ok ? resolve({ok:true}) : reject(new Error('Pengiriman data gagal.')); };
-    const timer = setTimeout(() => finish(true), 1800);
-    frame.onload = () => { if (frame.dataset.ready === '1') { clearTimeout(timer); finish(true); } else frame.dataset.ready='1'; };
+  }
+  const detail = lastResult && lastResult.error ? lastResult.error : 'Data yang diharapkan belum terbaca kembali dari Google Sheets.';
+  throw new Error('Server belum mengonfirmasi penyimpanan. ' + detail);
+}
+
+async function apiPost(payload) {
+  const frameName = 'simaset_post_frame';
+  let frame = document.getElementById(frameName);
+  if (!frame) {
+    frame = document.createElement('iframe'); frame.name = frameName; frame.id = frameName;
+    frame.style.display = 'none'; document.body.appendChild(frame);
+  }
+  const form = document.createElement('form');
+  form.method = 'POST'; form.action = SIMASET_API_URL; form.target = frameName; form.style.display = 'none';
+  const input = document.createElement('input'); input.type = 'hidden'; input.name = 'payload'; input.value = JSON.stringify(payload); form.appendChild(input);
+  document.body.appendChild(form);
+  try {
     form.submit();
-  });
+  } finally {
+    setTimeout(() => form.remove(), 1500);
+  }
+  return await verifyApiPost(payload);
 }
 
 async function loadRemoteDatabase() {
@@ -1083,7 +1122,7 @@ async function loadRemoteDatabase() {
       assets = initial;
       await apiPost({action:'bulkImport', assets:initial});
       remoteReady = true;
-      toast('Migrasi awal selesai: ' + initial.length + ' aset dikirim ke Google Sheets.', 'success');
+      toast('Migrasi awal terverifikasi: ' + initial.length + ' aset tersimpan di Google Sheets.', 'success');
     }
   } catch (err) {
     remoteReady = false;
@@ -1108,7 +1147,7 @@ async function syncAssetsToRemote() {
   remoteSyncBusy=true;
   try {
     await apiPost({action:'syncAssets', assets:assets});
-    toast('Perubahan dikirim ke database Google Sheets.', 'success');
+    toast('Perubahan terverifikasi tersimpan di Google Sheets.', 'success');
   } catch(err) { toast('Gagal sinkronisasi: ' + err.message + '. Data lokal tetap tersimpan.', 'error'); }
   finally { remoteSyncBusy=false; if(remoteSyncQueued){remoteSyncQueued=false; syncAssetsToRemote();} }
 }
