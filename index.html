@@ -1236,8 +1236,6 @@ async function apiPost(payload) {
     payload.token = adminToken;
   }
 
-  // Nonce menghubungkan POST ini dengan respons asli yang disimpan backend.
-  // Login memakai alur loginResult tersendiri; logout tetap dikirim tanpa menunggu.
   if (payload.action !== 'loginAdmin' && payload.action !== 'logoutAdmin') {
     payload.nonce = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
   }
@@ -1245,41 +1243,88 @@ async function apiPost(payload) {
   const frameName = 'simaset_post_frame';
   let frame = document.getElementById(frameName);
   if (!frame) {
-    frame = document.createElement('iframe'); frame.name = frameName; frame.id = frameName;
-    frame.style.display = 'none'; document.body.appendChild(frame);
+    frame = document.createElement('iframe');
+    frame.name = frameName;
+    frame.id = frameName;
+    frame.style.display = 'none';
+    document.body.appendChild(frame);
   }
+
   const form = document.createElement('form');
-  form.method = 'POST'; form.action = SIMASET_API_URL; form.target = frameName; form.style.display = 'none';
-  const input = document.createElement('input'); input.type = 'hidden'; input.name = 'payload'; input.value = JSON.stringify(payload); form.appendChild(input);
+  form.method = 'POST';
+  form.action = SIMASET_API_URL;
+  form.target = frameName;
+  form.style.display = 'none';
+
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'payload';
+  input.value = JSON.stringify(payload);
+  form.appendChild(input);
   document.body.appendChild(form);
+
+  console.info('[SIMASET POST] Mengirim permintaan:', {
+    action: payload.action,
+    nonce: payload.nonce || '(tidak ada)',
+    endpoint: SIMASET_API_URL
+  });
+
   try {
     form.submit();
+    console.info('[SIMASET POST] Form berhasil diserahkan ke browser:', payload.action);
+  } catch (submitError) {
+    console.error('[SIMASET POST] Gagal menyerahkan form:', submitError);
+    throw new Error('Browser gagal mengirim permintaan ke Apps Script: ' + submitError.message);
   } finally {
     setTimeout(() => form.remove(), 1500);
   }
 
-  // Logout tidak perlu menunggu respons. Sesi lokal sudah ditutup oleh pemanggil.
   if (payload.action === 'logoutAdmin') {
     return { ok: true, submitted: true };
   }
 
-  // Baca respons asli backend melalui JSONP, bukan hanya mengandalkan iframe.
   const deadline = Date.now() + 45000;
   let postResult = null;
+  let pollCount = 0;
+
   while (Date.now() < deadline) {
     await sleepMs(700);
-    postResult = await apiGet('postResult', { nonce: payload.nonce });
+    pollCount++;
+    try {
+      postResult = await apiGet('postResult', { nonce: payload.nonce });
+    } catch (pollError) {
+      console.error('[SIMASET POST] Gagal membaca konfirmasi backend:', {
+        action: payload.action,
+        nonce: payload.nonce,
+        pollCount,
+        error: pollError.message
+      });
+      throw new Error('Permintaan sudah dikirim, tetapi konfirmasi backend gagal dibaca: ' + pollError.message);
+    }
     if (postResult && !postResult.pending) break;
   }
 
   if (!postResult || postResult.pending) {
-    throw new Error('Server belum mengirim konfirmasi POST. Periksa deployment Apps Script dan coba lagi.');
+    console.error('[SIMASET POST] Tidak menerima konfirmasi backend:', {
+      action: payload.action,
+      nonce: payload.nonce,
+      pollCount,
+      endpoint: SIMASET_API_URL
+    });
+    throw new Error('POST dikirim, tetapi Apps Script tidak memberikan konfirmasi setelah 45 detik. Periksa log Console dan Executions Apps Script.');
   }
+
+  console.info('[SIMASET POST] Respons backend diterima:', {
+    action: payload.action,
+    ok: postResult.ok,
+    error: postResult.error || null
+  });
+
   if (postResult.ok !== true) {
     throw new Error(postResult.error || 'Backend menolak permintaan penyimpanan.');
   }
 
-  // Pertahankan verifikasi baca-ulang Google Sheets yang sudah ada.
+  console.info('[SIMASET POST] Memverifikasi data dengan membaca ulang Google Sheets:', payload.action);
   return await verifyApiPost(payload);
 }
 
