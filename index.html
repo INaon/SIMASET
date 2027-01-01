@@ -1974,11 +1974,28 @@ function parseSipadesLines(lines) {
   const ignoreLineRe = /^(printed by|halaman\s*:|provinsi|kab\.\/kota|kecamatan|desa\s*:|upb\s*:|no\.?\s*kode lokasi|buku inventaris|jumlah harga|mengetahui|sekretaris desa|petugas\s*\/|martinah|khairudin|1\s+2\s+3\s+4)/i;
   const normalized = lines.map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
   const joined = [];
+  const prefixAnywhereRe = /([2345]\s*\.\s*\d{2}\s*\.\s*\d{2}\s*\.\s*\d{2}\s*\.\s*\d{3}\s*\.)/;
+  const registerAnywhereRe = /^\s*(\d{5})(?:\s|$)/;
   for (let i = 0; i < normalized.length; i++) {
     const line = normalized[i];
-    if (codePrefixRe.test(line) && /^\d{5}$/.test(normalized[i + 1] || '')) {
-      joined.push(line + ' ' + normalized[++i]);
-    } else joined.push(line);
+    const prefixMatch = line.match(prefixAnywhereRe);
+    if (prefixMatch) {
+      let register = '';
+      let itemName = '';
+      let registerLineIndex = -1;
+      // PDF.js orders the code, item description and register on separate Y rows.
+      for (let j = i + 1; j < Math.min(normalized.length, i + 5); j++) {
+        const regMatch = normalized[j].match(registerAnywhereRe);
+        if (regMatch) { register = regMatch[1]; registerLineIndex = j; break; }
+        if (!itemName && /^\d+\s+\D/.test(normalized[j])) itemName = normalized[j];
+      }
+      if (register) {
+        joined.push((itemName ? itemName + ' ' : '') + prefixMatch[1] + ' ' + register);
+        if (registerLineIndex > i) i = registerLineIndex;
+        continue;
+      }
+    }
+    joined.push(line);
   }
   const chunks = [];
   let current = null;
