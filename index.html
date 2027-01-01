@@ -1609,7 +1609,7 @@ function openEdit(id = null) {
   $('editModal').classList.remove('hidden');
 }
 
-function saveAssetForm(e) {
+async function saveAssetForm(e) {
   e.preventDefault();
   if (!requireAdminUi_()) return;
   const origId = $('fOrigId').value;
@@ -1642,34 +1642,44 @@ function saveAssetForm(e) {
     ket: $('fKet').value.trim(),
   };
 
-  if (origId) {
-    const idx = assets.findIndex(x => x.id === origId);
-    if (idx !== -1) assets[idx] = obj;
-    if (selectedIds.has(origId)) { selectedIds.delete(origId); selectedIds.add(obj.id); }
-    toast('Data aset berhasil diperbarui.');
-  } else {
-    assets.unshift(obj);
-    toast('Aset baru berhasil ditambahkan.');
+  try {
+    await apiPost({ action: 'upsertAsset', asset: obj });
+    if (origId) {
+      const idx = assets.findIndex(x => x.id === origId);
+      if (idx !== -1) assets[idx] = obj;
+      if (selectedIds.has(origId)) { selectedIds.delete(origId); selectedIds.add(obj.id); }
+      toast('Data aset berhasil diperbarui dan diverifikasi di server.', 'success');
+    } else {
+      assets.unshift(obj);
+      toast('Aset baru berhasil ditambahkan dan diverifikasi di server.', 'success');
+    }
+    saveAssetsLocalOnly();
+    populateYearFilter();
+    updateHeaderAndKpis();
+    renderTable();
+    $('editModal').classList.add('hidden');
+  } catch (err) {
+    toast('Penyimpanan gagal: ' + err.message, 'error');
   }
-  saveAssets();
-  populateYearFilter();
-  updateHeaderAndKpis();
-  renderTable();
-  $('editModal').classList.add('hidden');
 }
 
-function deleteAsset(id) {
+async function deleteAsset(id) {
   if (!requireAdminUi_()) return;
   const a = assets.find(x => x.id === id);
   if (!a) return;
   if (!confirm(`Hapus aset "${a.nama}" (${a.kode})?`)) return;
-  assets = assets.filter(x => x.id !== id);
-  selectedIds.delete(id);
-  saveAssets();
-  populateYearFilter();
-  updateHeaderAndKpis();
-  renderTable();
-  toast('Aset dihapus.', 'info');
+  try {
+    await apiPost({ action: 'deleteAsset', id });
+    assets = assets.filter(x => x.id !== id);
+    selectedIds.delete(id);
+    saveAssetsLocalOnly();
+    populateYearFilter();
+    updateHeaderAndKpis();
+    renderTable();
+    toast('Aset berhasil dihapus dan diverifikasi di server.', 'success');
+  } catch (err) {
+    toast('Penghapusan gagal: ' + err.message, 'error');
+  }
 }
 
 // ==================== LABELS / QR PRINT ====================
