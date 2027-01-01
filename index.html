@@ -1950,33 +1950,48 @@ async function handlePdfUpload(file) {
 
 function parseSipadesPdfItems(pages) {
   const results = new Map();
-  const prefixRe = /([2345])\\s*\\.\\s*(\\d{2})\\s*\\.\\s*(\\d{2})\\s*\\.\\s*(\\d{2})\\s*\\.\\s*(\\d{3})/;
+  const prefixRe = /([2345])\s*\.\s*(\d{2})\s*\.\s*(\d{2})\s*\.\s*(\d{2})\s*\.\s*(\d{3})/;
   for (const items of pages) {
     const sorted = [...items].sort((a,b) => b.y-a.y || a.x-b.x);
     const codeItems = sorted.filter(x => prefixRe.test(x.text));
     for (const codeItem of codeItems) {
       const m = codeItem.text.match(prefixRe);
       if (!m) continue;
-      const regCandidates = sorted.filter(x => x.y <= codeItem.y + 1 && x.y >= codeItem.y - 42 && /^\\d{5}$/.test(x.text));
+      // Register is printed directly below the classification code in SIPADES KIB C.
+      const regCandidates = sorted.filter(x =>
+        x.y < codeItem.y && x.y >= codeItem.y - 55 &&
+        /^\d{5}$/.test(x.text)
+      );
       if (!regCandidates.length) continue;
-      const regItem = regCandidates.sort((a,b) => Math.abs(a.y-codeItem.y)-Math.abs(b.y-codeItem.y))[0];
+      const regItem = regCandidates.sort((a,b) =>
+        Math.abs(a.y-codeItem.y)-Math.abs(b.y-codeItem.y)
+      )[0];
       const kode = [m[1],m[2],m[3],m[4],m[5],regItem.text].join('.');
       const kib = kibFromKode(kode);
-      // Read text on the same item row / nearby name column, avoiding the split construction cells.
-      const nearby = sorted.filter(x => Math.abs(x.y-codeItem.y) < 3.5);
-      const nameItems = nearby.filter(x => x.x < codeItem.x && !/^\\d+$/.test(x.text));
-      let nama = nameItems.map(x=>x.text).join(' ').replace(/^\\d+\\s*/, '').trim();
+      // The item number and name are in the left-hand columns, usually between the code and register Y levels.
+      const nameItems = sorted.filter(x =>
+        x.x < codeItem.x - 8 &&
+        x.y <= codeItem.y + 1 &&
+        x.y >= regItem.y - 1 &&
+        !/^\d+$/.test(x.text)
+      );
+      let nama = nameItems.map(x=>x.text).join(' ').replace(/^\d+\s*/, '').trim();
       if (!nama) {
-        const nameRow = sorted.filter(x => x.y < codeItem.y && x.y > codeItem.y-18 && x.x < codeItem.x && /^\\d+\\s+/.test(x.text));
-        nama = nameRow.map(x=>x.text).join(' ').replace(/^\\d+\\s*/, '').trim();
+        const rowCandidates = sorted.filter(x =>
+          x.x < codeItem.x - 8 &&
+          x.y < codeItem.y &&
+          x.y > codeItem.y - 40 &&
+          /^\d+\s+/.test(x.text)
+        );
+        nama = rowCandidates.map(x=>x.text).join(' ').replace(/^\d+\s*/, '').trim();
       }
       if (!nama) nama = 'Aset KIB C - Register ' + regItem.text;
-      const dataRows = sorted.filter(x => x.y < regItem.y && x.y > regItem.y-52);
+      const dataRows = sorted.filter(x => x.y <= regItem.y && x.y > regItem.y - 58);
       const all = dataRows.map(x=>x.text).join(' ');
-      const yearMatch = all.match(/\\b(19\\d{2}|20\\d{2})\\b/);
-      const priceMatches = all.match(/\\b\\d{1,3}(?:\\.\\d{3})+,\\d{2}\\b/g);
+      const yearMatch = all.match(/\b(19\d{2}|20\d{2})\b/);
+      const priceMatches = all.match(/\b\d{1,3}(?:\.\d{3})+,\d{2}\b/g);
       const price = priceMatches && priceMatches.length ? parseIndoPrice(priceMatches[priceMatches.length-1]) : 0;
-      const status = /\\bRB\\b|RUSAK BERAT/i.test(all) ? 'Rusak Berat' : /\\bRR\\b|RUSAK RINGAN/i.test(all) ? 'Rusak Ringan' : 'Baik';
+      const status = /\bRB\b|RUSAK BERAT/i.test(all) ? 'Rusak Berat' : /\bRR\b|RUSAK RINGAN/i.test(all) ? 'Rusak Ringan' : 'Baik';
       const origin = /Perolehan Lain/i.test(all) ? 'Perolehan Lain Yang Sah' : 'APBDesa';
       results.set(kode, {
         id:kode, kib, kategori:KIB_CATEGORIES[kib] || 'Lainnya', kode, reg:regItem.text,
