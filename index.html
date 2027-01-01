@@ -1024,6 +1024,95 @@ function toast(msg, type = 'success') {
   setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3500);
 }
 
+// ==================== GOOGLE SHEETS API ====================
+const SIMASET_API_URL = 'https://script.google.com/macros/s/AKfycbzDpWGKUN3WJPIyv04UpfZ3SM4KK-GCFDK65M1vw5yVHkXXxuqE2Ihp2OXEXkWmIT_A/exec';
+let remoteReady = false;
+let remoteSyncTimer = null;
+let remoteSyncBusy = false;
+let remoteSyncQueued = false;
+
+function apiGet(action) {
+  return new Promise((resolve, reject) => {
+    const callback = 'simasetJsonp_' + Date.now() + '_' + Math.floor(Math.random()*100000);
+    const script = document.createElement('script');
+    const timer = setTimeout(() => { cleanup(); reject(new Error('Waktu koneksi ke Google Sheets habis.')); }, 20000);
+    function cleanup(){ clearTimeout(timer); try { delete window[callback]; } catch(e) { window[callback]=undefined; } script.remove(); }
+    window[callback] = data => { cleanup(); resolve(data); };
+    script.onerror = () => { cleanup(); reject(new Error('Tidak dapat membaca data dari Apps Script.')); };
+    script.src = SIMASET_API_URL + '?action=' + encodeURIComponent(action) + '&callback=' + callback + '&_=' + Date.now();
+    document.head.appendChild(script);
+  });
+}
+
+// Apps Script ContentService POST diakses melalui form-urlencoded + iframe agar tidak terkena CORS preflight.
+function apiPost(payload) {
+  return new Promise((resolve, reject) => {
+    const frameName = 'simaset_post_frame';
+    let frame = document.getElementById(frameName);
+    if (!frame) {
+      frame = document.createElement('iframe'); frame.name = frameName; frame.id = frameName;
+      frame.style.display = 'none'; document.body.appendChild(frame);
+    }
+    const form = document.createElement('form');
+    form.method = 'POST'; form.action = SIMASET_API_URL; form.target = frameName; form.style.display = 'none';
+    const input = document.createElement('input'); input.name = 'payload'; input.value = JSON.stringify(payload); form.appendChild(input);
+    document.body.appendChild(form);
+    let settled = false;
+    const finish = (ok) => { if (settled) return; settled=true; form.remove(); ok ? resolve({ok:true}) : reject(new Error('Pengiriman data gagal.')); };
+    const timer = setTimeout(() => finish(true), 1800);
+    frame.onload = () => { if (frame.dataset.ready === '1') { clearTimeout(timer); finish(true); } else frame.dataset.ready='1'; };
+    form.submit();
+  });
+}
+
+async function loadRemoteDatabase() {
+  try {
+    const result = await apiGet('listAssets');
+    if (!result || !result.ok || !Array.isArray(result.data)) throw new Error(result?.error || 'Respons database tidak valid.');
+    if (result.data.length > 0) {
+      assets = result.data.map(a => ({...a, tahun: a.tahun === '' ? '' : Number(a.tahun), harga: Number(a.harga)||0}));
+      saveAssetsLocalOnly();
+      remoteReady = true;
+      populateYearFilter(); updateHeaderAndKpis(); renderTable();
+      toast('Terhubung ke database bersama: ' + assets.length + ' aset.', 'success');
+    } else {
+      // Migrasi awal hanya jika sheet kosong. Prioritaskan data lokal browser jika tersedia.
+      const localRaw = localStorage.getItem(STORAGE_KEY_ASSETS);
+      let initial = DEFAULT_ASSETS.map(x => ({...x}));
+      if (localRaw) { try { const parsed=JSON.parse(localRaw); if(Array.isArray(parsed)&&parsed.length) initial=parsed; } catch(e){} }
+      assets = initial;
+      await apiPost({action:'bulkImport', assets:initial});
+      remoteReady = true;
+      toast('Migrasi awal selesai: ' + initial.length + ' aset dikirim ke Google Sheets.', 'success');
+    }
+  } catch (err) {
+    remoteReady = false;
+    toast('Mode lokal: database bersama belum tersambung (' + err.message + ')', 'error');
+  }
+}
+
+function saveAssetsLocalOnly() {
+  try { localStorage.setItem(STORAGE_KEY_ASSETS, JSON.stringify(assets)); }
+  catch(e) { toast('Backup lokal gagal: penyimpanan browser penuh.', 'error'); }
+}
+
+function queueRemoteSync() {
+  if (!remoteReady) return;
+  clearTimeout(remoteSyncTimer);
+  remoteSyncTimer = setTimeout(syncAssetsToRemote, 500);
+}
+
+async function syncAssetsToRemote() {
+  if (!remoteReady) return;
+  if (remoteSyncBusy) { remoteSyncQueued=true; return; }
+  remoteSyncBusy=true;
+  try {
+    await apiPost({action:'syncAssets', assets:assets});
+    toast('Perubahan dikirim ke database Google Sheets.', 'success');
+  } catch(err) { toast('Gagal sinkronisasi: ' + err.message + '. Data lokal tetap tersimpan.', 'error'); }
+  finally { remoteSyncBusy=false; if(remoteSyncQueued){remoteSyncQueued=false; syncAssetsToRemote();} }
+}
+
 function loadState() {
   try {
     const rawS = localStorage.getItem(STORAGE_KEY_SETTINGS);
@@ -1043,15 +1132,13 @@ function loadState() {
 }
 
 function saveAssets() {
-  try {
-    localStorage.setItem(STORAGE_KEY_ASSETS, JSON.stringify(assets));
-  } catch (e) {
-    toast('Gagal menyimpan ke memori browser (kuota penuh). Gunakan Backup JSON.', 'error');
-  }
+  saveAssetsLocalOnly();
+  queueRemoteSync();
 }
 
 function saveSettings() {
   localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+  if (remoteReady) apiPost({action:'saveSettings', settings}).catch(err => toast('Pengaturan tersimpan lokal, sinkronisasi gagal: '+err.message, 'error'));
 }
 
 function getQrPayload(asset) {
@@ -2330,7 +2417,7 @@ function bindEvents() {
   window.addEventListener('hashchange', handleHashRoute);
 }
 
-function init() {
+async function init() {
   loadState();
   populateYearFilter();
   updateHeaderAndKpis();
@@ -2338,6 +2425,7 @@ function init() {
   renderTable();
   bindEvents();
   handleHashRoute();
+  await loadRemoteDatabase();
 }
 
 document.addEventListener('DOMContentLoaded', init);
