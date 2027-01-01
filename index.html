@@ -2574,7 +2574,8 @@ function submitAdminLogin_(e) {
   $('adminLoginError').classList.add('hidden');
 
   const onMessage = event => {
-    if (event.source !== frame.contentWindow) return;
+    // HtmlService dapat menjalankan respons dalam iframe sandbox bertingkat.
+    // Validasi nonce unik per permintaan, bukan hanya event.source.
     const data = event.data;
     if (!data || data.type !== 'SIMASET_AUTH_RESULT' || data.nonce !== nonce) return;
 
