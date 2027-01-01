@@ -400,7 +400,7 @@
       <button data-tab="audit" class="tab-btn w-full px-3 py-3 rounded-xl text-sm font-semibold transition flex items-center gap-3 text-left text-slate-300 hover:bg-slate-800 hover:text-white">
         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-3M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5v18z"/></svg><span>Rekap &amp; Audit</span>
       </button>
-      <button data-tab="settings" class="tab-btn w-full px-3 py-3 rounded-xl text-sm font-semibold transition flex items-center gap-3 text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+      <button data-tab="settings" class="tab-btn hidden w-full px-3 py-3 rounded-xl text-sm font-semibold transition flex items-center gap-3 text-left text-slate-300 hover:bg-slate-800 hover:text-white">
         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg><span>Pengaturan Link</span>
       </button>
     </nav>
@@ -871,7 +871,7 @@
       <div class="no-print bg-slate-50 border-t border-slate-200 px-5 py-3 flex flex-wrap justify-between items-center gap-2">
         <span class="text-[11px] text-slate-500">Pemdes Sumber Jaya · Kec. Kintap, Kab. Tanah Laut</span>
         <div class="flex gap-2">
-          <button id="btnDetailEdit" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">Edit Aset</button>
+          <button id="btnDetailEdit" class="hidden px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">Edit Aset</button>
           <button id="btnDetailPrint" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Cetak Kartu</button>
         </div>
       </div>
@@ -1294,6 +1294,10 @@ function kondisiShort(k) {
 
 // ==================== TABS ====================
 function switchTab(tabName) {
+  if (tabName === 'settings' && !adminToken) {
+    toast('Menu Pengaturan hanya tersedia untuk Admin.', 'error');
+    return;
+  }
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
   $(`tab-${tabName}`).classList.remove('hidden');
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -1440,8 +1444,8 @@ function renderTable() {
         <td class="p-3 whitespace-nowrap text-right">
           <div class="inline-flex items-center gap-1">
             <button onclick="openDetail('${esc(a.id)}')" title="Lihat Kartu & QR" class="px-2 py-1 rounded border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold">QR</button>
-            <button onclick="openEdit('${esc(a.id)}')" title="Edit" class="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium">Edit</button>
-            <button onclick="deleteAsset('${esc(a.id)}')" title="Hapus" class="px-2 py-1 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-[11px] font-medium">×</button>
+            ${adminToken ? `<button onclick="openEdit('${esc(a.id)}')" title="Edit" class="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium">Edit</button>
+            <button onclick="deleteAsset('${esc(a.id)}')" title="Hapus" class="px-2 py-1 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-[11px] font-medium">×</button>` : ''}
           </div>
         </td>
       </tr>
@@ -2553,9 +2557,14 @@ function setAdminUi_(loggedIn) {
   const importTab = document.querySelector('.tab-btn[data-tab="import"]');
   if (importTab) importTab.classList.toggle('hidden', !loggedIn);
 
+  const settingsTab = document.querySelector('.tab-btn[data-tab="settings"]');
+  if (settingsTab) settingsTab.classList.toggle('hidden', !loggedIn);
+  $('btnDetailEdit').classList.toggle('hidden', !loggedIn);
+
   if (!loggedIn) {
     $('editModal').classList.add('hidden');
     $('importPreviewCard').classList.add('hidden');
+    if (!$('tab-settings').classList.contains('hidden')) switchTab('assets');
   }
 }
 
