@@ -2582,6 +2582,10 @@ function setAdminUi_(loggedIn) {
     $('importPreviewCard').classList.add('hidden');
     if (!$('tab-settings').classList.contains('hidden')) switchTab('assets');
   }
+
+  // Perbarui tabel agar tombol Edit/Hapus langsung mengikuti status login.
+  // Saat login: tampilkan aksi Admin. Saat logout: sembunyikan kembali.
+  if (typeof renderTable === 'function') renderTable();
 }
 
 async function submitAdminLogin_(e) {
