@@ -983,7 +983,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
           <button type="button" id="btnCancelEdit" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium">Batal</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Simpan Aset</button>
+          <button type="submit" id="btnSaveAsset" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Simpan Aset</button>
         </div>
       </form>
     </div>
@@ -1047,6 +1047,7 @@ let currentPage = 1;
 let pageSize = 10;
 let currentDetailId = null;
 let pendingAssetPhotos_ = {};
+let assetSaveBusy_ = false;
 let pendingImportItems = [];
 let pendingSourceName = '';
 
@@ -1734,6 +1735,7 @@ function openEdit(id = null) {
 
 async function saveAssetForm(e) {
   e.preventDefault();
+  if (assetSaveBusy_) return;
   if (!requireAdminUi_()) return;
   const origId = $('fOrigId').value;
   const kode = $('fKode').value.trim();
@@ -1767,25 +1769,31 @@ async function saveAssetForm(e) {
     longitude: $('fLongitude').value.trim() === '' ? '' : Number($('fLongitude').value),
   };
 
+  const saveButton = $('btnSaveAsset');
+  assetSaveBusy_ = true;
+  if (saveButton) { saveButton.disabled = true; saveButton.textContent = 'Menyimpan...'; saveButton.classList.add('opacity-60', 'cursor-not-allowed'); }
+  toast('Sedang menyimpan data aset ke database...', 'info');
   try {
     await apiPost({ action: 'upsertAsset', asset: obj });
     if (origId) {
       const idx = assets.findIndex(x => x.id === origId);
       if (idx !== -1) assets[idx] = {...obj, fotos: assets[idx].fotos || []};
       if (selectedIds.has(origId)) { selectedIds.delete(origId); selectedIds.add(obj.id); }
-      toast('Data aset berhasil diperbarui dan diverifikasi di server.', 'success');
+
     } else {
       assets.unshift(obj);
-      toast('Aset baru berhasil ditambahkan dan diverifikasi di server.', 'success');
+
     }
     saveAssetsLocalOnly();
     if (Object.keys(pendingAssetPhotos_).length) {
       try {
         for (const slot of Object.keys(pendingAssetPhotos_).map(Number).sort((a,b)=>a-b)) {
-          await apiPost({action:'uploadAssetPhoto', asset_id:obj.id, urutan:slot, data_url:pendingAssetPhotos_[slot], keterangan:''});
+          const photoResult = await apiPost({action:'uploadAssetPhoto', asset_id:obj.id, urutan:slot, data_url:pendingAssetPhotos_[slot], keterangan:''});
+          if (photoResult && Array.isArray(photoResult.photos)) obj.fotos = photoResult.photos;
         }
         pendingAssetPhotos_ = {};
-        await loadRemoteDatabase();
+        const savedAsset = assets.find(x => String(x.id) === String(obj.id));
+        if (savedAsset && Array.isArray(obj.fotos)) savedAsset.fotos = obj.fotos;
         toast('Data aset dan foto berhasil disimpan.', 'success');
       } catch (photoErr) {
         toast('Data aset tersimpan, tetapi foto belum berhasil disimpan: ' + photoErr.message, 'error');
@@ -1797,8 +1805,12 @@ async function saveAssetForm(e) {
     updateHeaderAndKpis();
     renderTable();
     $('editModal').classList.add('hidden');
+    toast(origId ? 'Perubahan aset berhasil disimpan.' : 'Aset baru berhasil disimpan.', 'success');
   } catch (err) {
     toast('Penyimpanan gagal: ' + err.message, 'error');
+  } finally {
+    assetSaveBusy_ = false;
+    if (saveButton) { saveButton.disabled = false; saveButton.textContent = 'Simpan Aset'; saveButton.classList.remove('opacity-60', 'cursor-not-allowed'); }
   }
 }
 
