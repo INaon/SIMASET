@@ -1954,8 +1954,8 @@ async function handlePdfUpload(file) {
     const parsed = parseSipadesLines(allLines);
     if (parsed.length === 0) {
       status.className = 'text-xs rounded-lg p-3 border bg-rose-50 border-rose-200 text-rose-700';
-      const sample = allLines.filter(x => /[2345]\\s*\\./.test(x)).slice(0, 5).join(' | ');
-      status.textContent = 'Teks PDF berhasil dibaca, tetapi kode barang dan nomor register belum berhasil dipasangkan. Contoh baris terbaca: ' + (sample || '(kode SIPADES tidak terdeteksi)') + '. Silakan kirim tangkapan layar pesan ini untuk pemeriksaan lanjutan.';
+      const sample = allLines.filter(x => /[2345]/.test(x) && /\\d/.test(x)).slice(0, 8).join(' | ');
+      status.textContent = 'PDF terbaca (' + totalChars + ' karakter; ' + allLines.length + ' baris), tetapi parser belum menemukan kode SIPADES lengkap. Cuplikan teks: ' + (sample || '(tidak ada baris bernomor)') + '. Kirimkan teks cuplikan ini agar format ekstraksi dapat diperbaiki.';
       return;
     }
 
