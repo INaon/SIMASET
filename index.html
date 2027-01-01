@@ -2137,14 +2137,14 @@ async function handleSpreadsheetOrJsonUpload(file) {
       reg:['reg','register','nomorregister','noregister'],
       nama:['nama','namabarang','jenisbarang','uraian','nam aset','namabarangaset'],
       kib:['kib','golongan'],
-      merk:['merk','merek','type','tipe'],
-      ukuran:['ukuran','ukurantype','dimensi'],
+      merk:['merk','merek','type','tipe','merktipe'],
+      ukuran:['ukuran','ukurantype','dimensi','ukuranluascc'],
       bahan:['bahan','konstruksi','material'],
       tahun:['tahun','tahunperolehan','tahunpembelian'],
       asal:['asal','asalusul','caraperolehan'],
-      harga:['harga','nilaiperolehan','nilaibarang','jumlahnilai','nilaiperolehanbarang'],
+      harga:['harga','hargaperolehan','nilaiperolehan','nilaibarang','jumlahnilai','nilaiperolehanbarang','nilaiperolehanrp','nilairp','jumlahhargarp','totalnilai','totalnilairp'],
       kondisi:['kondisi','keadaan'],
-      lokasi:['lokasi','alamat','letak'],
+      lokasi:['lokasi','alamat','letak','lokasialamat'],
       pj:['pj','penanggungjawab','penggunabarang'],
       ket:['ket','keterangan','catatan'],
       polisi:['polisi','nomorpolisi','nopol'],
@@ -2167,11 +2167,18 @@ async function handleSpreadsheetOrJsonUpload(file) {
       if (!/^KIB\\s*[ABCD]$/i.test(kib)) kib = kibFromKode(kode);
       else kib = kib.toUpperCase().replace(/\\s+/g,' ');
       const reg = get('reg') || kode.split('.').pop();
-      const priceRaw = get('harga').replace(/[^0-9,.-]/g,'');
-      let harga = Number(priceRaw);
-      if (priceRaw.includes('.') && priceRaw.includes(',')) harga = parseIndoPrice(priceRaw);
-      else if (/^\\d{1,3}(\\.\\d{3})+$/.test(priceRaw)) harga = parseIndoPrice(priceRaw);
-      if (!Number.isFinite(harga)) harga = 0;
+      const priceValue = get('harga');
+      const priceRaw = String(priceValue).replace(/[^0-9,.-]/g,'');
+      let harga = 0;
+      if (typeof priceValue === 'number') harga = Math.round(priceValue);
+      else if (priceRaw) {
+        if (priceRaw.includes(',') || /^\\d{1,3}(\\.\\d{3})+$/.test(priceRaw)) harga = parseIndoPrice(priceRaw);
+        else {
+          const normalized = priceRaw.replace(/,/g,'');
+          const n = Number(normalized);
+          harga = Number.isFinite(n) ? Math.round(n) : 0;
+        }
+      }
       parsed.push({
         id:kode, kib, kategori:KIB_CATEGORIES[kib] || 'Lainnya', kode, reg, nama,
         merk:get('merk') || '-', ukuran:get('ukuran') || '-', bahan:get('bahan') || '-',
