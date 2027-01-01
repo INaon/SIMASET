@@ -1952,44 +1952,44 @@ function parseSipadesPdfItems(pages) {
   const results = new Map();
   const codeRe = /([2345])\s*\.\s*(\d{2})\s*\.\s*(\d{2})\s*\.\s*(\d{2})\s*\.\s*(\d{3})/;
   for (const items of pages) {
-    const rows = [];
-    const ordered = [...items].sort((a,b)=>b.y-a.y || a.x-b.x);
-    for (const item of ordered) {
-      let row = rows.find(r=>Math.abs(r.y-item.y)<2.2);
-      if (!row) { row={y:item.y,items:[]}; rows.push(row); }
-      row.items.push(item);
-    }
-    for (const row of rows) {
-      row.items.sort((a,b)=>a.x-b.x);
-      row.text=row.items.map(x=>x.text).join(' ');
-    }
-    const codeRows=rows.filter(r=>codeRe.test(r.text));
-    for (const codeRow of codeRows) {
-      const m=codeRow.text.match(codeRe);
-      const prefixItems=codeRow.items.filter(x=>/[2345]/.test(x.text) || x.text.includes('.'));
-      const codeX=prefixItems.length?Math.min(...prefixItems.map(x=>x.x)):175;
-      const regCandidates=rows.filter(r=>r.y<codeRow.y && r.y>=codeRow.y-16)
-        .flatMap(r=>r.items.map(x=>({item:x,row:r})))
-        .filter(v=>/^\d{5}$/.test(v.item.text))
-        .sort((a,b)=>Math.abs(a.row.y-(codeRow.y-9))-Math.abs(b.row.y-(codeRow.y-9)));
+    const sorted = [...items].filter(x=>x.text && x.text.trim()).sort((a,b)=>b.y-a.y || a.x-b.x);
+    // Each SIPADES asset is a visual table row: code prefix, descriptive cells,
+    // and register are printed on slightly different baselines. Find the name cell
+    // first, then bind every field only to that same row.
+    const codeItems = sorted.filter(x=>codeRe.test(x.text));
+    for (const codeItem of codeItems) {
+      const m=codeItem.text.match(codeRe);
+      const nameCandidates=sorted.filter(x =>
+        x.x>=45 && x.x<170 &&
+        x.y<=codeItem.y+2 && x.y>=codeItem.y-9 &&
+        !/^\d+$/.test(x.text) &&
+        !/^(JENIS|NAMA|ALAMAT|JUMLAH|TOTAL)/i.test(x.text)
+      );
+      if (!nameCandidates.length) continue;
+      const anchorY=nameCandidates.reduce((s,x)=>s+x.y,0)/nameCandidates.length;
+      const rowItems=sorted.filter(x=>Math.abs(x.y-anchorY)<=3.2);
+      const regCandidates=sorted.filter(x =>
+        x.x>=185 && x.x<235 &&
+        x.y<=anchorY+1 && x.y>=anchorY-13 &&
+        /^\d{5}$/.test(x.text)
+      ).sort((a,b)=>Math.abs(a.y-(anchorY-4))-Math.abs(b.y-(anchorY-4)));
       if (!regCandidates.length) continue;
-      const regItem=regCandidates[0].item;
+      const regItem=regCandidates[0];
       const kode=[m[1],m[2],m[3],m[4],m[5],regItem.text].join('.');
+      if (results.has(kode)) continue;
       const kib=kibFromKode(kode);
-      const recordItems=rows.filter(r=>Math.abs(r.y-codeRow.y)<5.5).flatMap(r=>r.items);
-      const name=recordItems.filter(x=>x.x>=45&&x.x<170&&!/^\d+$/.test(x.text)).sort((a,b)=>a.x-b.x).map(x=>x.text).join(' ').trim();
-      const conditionText=recordItems.filter(x=>x.x>=245&&x.x<295).map(x=>x.text).join(' ');
-      const yearItems=recordItems.filter(x=>x.x>=405&&x.x<470&&/^(19|20)\d{2}$/.test(x.text)).sort((a,b)=>a.x-b.x);
-      const priceItems=recordItems.filter(x=>x.x>=835&&/\d{1,3}(?:\.\d{3})+,\d{2}/.test(x.text));
-      const originText=recordItems.filter(x=>x.x>=755&&x.x<850).map(x=>x.text).join(' ');
-      const priceText=priceItems.map(x=>x.text).join('');
+      const nama=nameCandidates.sort((a,b)=>a.x-b.x).map(x=>x.text).join(' ').replace(/^\d+\s*/,'').trim();
+      const conditionText=rowItems.filter(x=>x.x>=250&&x.x<295).map(x=>x.text).join(' ');
+      const yearText=rowItems.filter(x=>x.x>=405&&x.x<475&&/^(19|20)\d{2}$/.test(x.text)).sort((a,b)=>a.x-b.x).map(x=>x.text);
+      const originText=rowItems.filter(x=>x.x>=765&&x.x<845).map(x=>x.text).join(' ');
+      const priceText=rowItems.filter(x=>x.x>=845&&/\d{1,3}(?:\.\d{3})+,\d{2}/.test(x.text)).sort((a,b)=>a.x-b.x).map(x=>x.text).join('');
       const harga=priceText?parseIndoPrice(priceText):0;
       const kondisi=/\bRB\b/i.test(conditionText)?'Rusak Berat':/\bRR\b/i.test(conditionText)?'Rusak Ringan':'Baik';
       const asal=/Perolehan\s+Lain/i.test(originText)?'Perolehan Lain Yang Sah':/Hibah/i.test(originText)?'Perolehan Lain Yang Sah':'APBDesa';
       results.set(kode,{
         id:kode,kib,kategori:KIB_CATEGORIES[kib]||'Lainnya',kode,reg:regItem.text,
-        nama:nama||'Aset KIB C - Register '+regItem.text,
-        merk:'-',ukuran:'-',bahan:'-',tahun:yearItems.length?Number(yearItems[0].text):2025,
+        nama:nama||'Aset Tanpa Nama',merk:'-',ukuran:'-',bahan:'-',
+        tahun:yearText.length?Number(yearText[0]):0,
         asal,harga,kondisi,lokasi:settings.desa,pj:'Pemerintah '+settings.desa,
         polisi:'',bpkb:'',rangka:'',mesin:'',ket:''
       });
