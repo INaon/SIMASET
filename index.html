@@ -1905,67 +1905,89 @@ function kibFromKode(kode) {
 
 async function handlePdfUpload(file) {
   const status = $('pdfStatusBox');
-  status.classList.remove('hidden', 'bg-rose-50', 'border-rose-200', 'text-rose-700', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-sky-50', 'border-sky-200', 'text-sky-800');
-  status.classList.add('bg-sky-50', 'border-sky-200', 'text-sky-800');
-  status.textContent = `Membaca file PDF "${file.name}"...`;
-
+  status.className = 'text-xs rounded-lg p-3 border bg-sky-50 border-sky-200 text-sky-800';
+  status.textContent = 'Membaca file PDF "' + file.name + '"...';
   if (!window.pdfjsLib) {
     status.className = 'text-xs rounded-lg p-3 border bg-rose-50 border-rose-200 text-rose-700';
-    status.textContent = 'Library PDF.js belum termuat. Pastikan terhubung internet saat membuka file HTML.';
+    status.textContent = 'Library PDF.js belum termuat. Pastikan terhubung internet.';
     return;
   }
-
   try {
-    const buf = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-    const allLines = [];
+    const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+    const pages = [];
     let totalChars = 0;
-
     for (let p = 1; p <= pdf.numPages; p++) {
-      status.textContent = `Mengekstrak teks halaman ${p} dari ${pdf.numPages}...`;
+      status.textContent = 'Mengekstrak halaman ' + p + ' dari ' + pdf.numPages + '...';
       const page = await pdf.getPage(p);
       const tc = await page.getTextContent();
-
-      // Group items by Y coordinate
-      const rows = [];
-      for (const item of tc.items) {
-        const txt = (item.str || '').trim();
-        if (!txt) continue;
-        totalChars += txt.length;
-        const x = item.transform[4];
-        const y = item.transform[5];
-        let row = rows.find(r => Math.abs(r.y - y) < 4.5);
-        if (!row) { row = { y, items: [] }; rows.push(row); }
-        row.items.push({ x, txt });
-      }
-      rows.sort((a, b) => b.y - a.y);
-      rows.forEach(r => {
-        r.items.sort((a, b) => a.x - b.x);
-        allLines.push(r.items.map(i => i.txt).join(' '));
-      });
+      const items = tc.items.filter(x => x.str && x.str.trim()).map(x => ({
+        text: x.str.trim(), x: x.transform[4], y: x.transform[5]
+      }));
+      totalChars += items.reduce((n,x) => n + x.text.length, 0);
+      pages.push(items);
     }
-
     if (totalChars < 50) {
       status.className = 'text-xs rounded-lg p-3 border bg-rose-50 border-rose-200 text-rose-700';
-      status.textContent = 'PDF tidak mengandung teks yang dapat dibaca (kemungkinan hasil scan gambar). Ekspor ulang PDF langsung dari SIPADES atau gunakan file Excel (.xlsx).';
+      status.textContent = 'PDF tidak memiliki teks yang dapat dibaca. Gunakan PDF asli dari SIPADES atau Excel.';
       return;
     }
-
-    const parsed = parseSipadesLines(allLines);
-    if (parsed.length === 0) {
+    const parsed = parseSipadesPdfItems(pages);
+    if (!parsed.length) {
+      const sample = pages.flat().filter(x => /[0-9]/.test(x.text)).slice(0, 24)
+        .map(x => '[' + Math.round(x.x) + ',' + Math.round(x.y) + '] ' + x.text).join(' | ');
       status.className = 'text-xs rounded-lg p-3 border bg-rose-50 border-rose-200 text-rose-700';
-      const sample = allLines.filter(x => /[2345]/.test(x) && /[0-9]/.test(x)).slice(0, 12).join(' | ') || allLines.slice(0, 12).join(' | ');
-      status.textContent = 'PDF terbaca (' + totalChars + ' karakter; ' + allLines.length + ' baris), tetapi parser belum menemukan kode SIPADES lengkap. Cuplikan teks: ' + (sample || '(tidak ada baris bernomor)') + '. Kirimkan teks cuplikan ini agar format ekstraksi dapat diperbaiki.';
+      status.textContent = 'PDF terbaca (' + totalChars + ' karakter), tetapi posisi kolom kode/register belum dikenali. Cuplikan elemen teks: ' + (sample || '(kosong)');
       return;
     }
-
     status.className = 'text-xs rounded-lg p-3 border bg-emerald-50 border-emerald-200 text-emerald-800';
-    status.textContent = `Berhasil membaca ${pdf.numPages} halaman dan menemukan ${parsed.length} item aset! Periksa pratinjau di bawah sebelum menyimpan.`;
+    status.textContent = 'Berhasil membaca ' + pdf.numPages + ' halaman dan menemukan ' + parsed.length + ' aset. Periksa pratinjau sebelum menyimpan.';
     showImportPreview(parsed, file.name);
   } catch (err) {
     status.className = 'text-xs rounded-lg p-3 border bg-rose-50 border-rose-200 text-rose-700';
-    status.textContent = `Gagal membaca PDF: ${err.message || err}`;
+    status.textContent = 'Gagal membaca PDF: ' + (err.message || err);
   }
+}
+
+function parseSipadesPdfItems(pages) {
+  const results = new Map();
+  const prefixRe = /([2345])\\s*\\.\\s*(\\d{2})\\s*\\.\\s*(\\d{2})\\s*\\.\\s*(\\d{2})\\s*\\.\\s*(\\d{3})/;
+  for (const items of pages) {
+    const sorted = [...items].sort((a,b) => b.y-a.y || a.x-b.x);
+    const codeItems = sorted.filter(x => prefixRe.test(x.text));
+    for (const codeItem of codeItems) {
+      const m = codeItem.text.match(prefixRe);
+      if (!m) continue;
+      const regCandidates = sorted.filter(x => x.y <= codeItem.y + 1 && x.y >= codeItem.y - 42 && /^\\d{5}$/.test(x.text));
+      if (!regCandidates.length) continue;
+      const regItem = regCandidates.sort((a,b) => Math.abs(a.y-codeItem.y)-Math.abs(b.y-codeItem.y))[0];
+      const kode = [m[1],m[2],m[3],m[4],m[5],regItem.text].join('.');
+      const kib = kibFromKode(kode);
+      // Read text on the same item row / nearby name column, avoiding the split construction cells.
+      const nearby = sorted.filter(x => Math.abs(x.y-codeItem.y) < 3.5);
+      const nameItems = nearby.filter(x => x.x < codeItem.x && !/^\\d+$/.test(x.text));
+      let nama = nameItems.map(x=>x.text).join(' ').replace(/^\\d+\\s*/, '').trim();
+      if (!nama) {
+        const nameRow = sorted.filter(x => x.y < codeItem.y && x.y > codeItem.y-18 && x.x < codeItem.x && /^\\d+\\s+/.test(x.text));
+        nama = nameRow.map(x=>x.text).join(' ').replace(/^\\d+\\s*/, '').trim();
+      }
+      if (!nama) nama = 'Aset KIB C - Register ' + regItem.text;
+      const dataRows = sorted.filter(x => x.y < regItem.y && x.y > regItem.y-52);
+      const all = dataRows.map(x=>x.text).join(' ');
+      const yearMatch = all.match(/\\b(19\\d{2}|20\\d{2})\\b/);
+      const priceMatches = all.match(/\\b\\d{1,3}(?:\\.\\d{3})+,\\d{2}\\b/g);
+      const price = priceMatches && priceMatches.length ? parseIndoPrice(priceMatches[priceMatches.length-1]) : 0;
+      const status = /\\bRB\\b|RUSAK BERAT/i.test(all) ? 'Rusak Berat' : /\\bRR\\b|RUSAK RINGAN/i.test(all) ? 'Rusak Ringan' : 'Baik';
+      const origin = /Perolehan Lain/i.test(all) ? 'Perolehan Lain Yang Sah' : 'APBDesa';
+      results.set(kode, {
+        id:kode, kib, kategori:KIB_CATEGORIES[kib] || 'Lainnya', kode, reg:regItem.text,
+        nama, merk:'-', ukuran:'-', bahan:'-', tahun:yearMatch ? Number(yearMatch[1]) : 2025,
+        asal:origin, harga:price, kondisi:status,
+        lokasi:settings.desa, pj:'Pemerintah ' + settings.desa,
+        polisi:'', bpkb:'', rangka:'', mesin:'', ket:''
+      });
+    }
+  }
+  return [...results.values()];
 }
 
 function parseSipadesLines(lines) {
