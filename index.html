@@ -1235,6 +1235,13 @@ async function apiPost(payload) {
     if (!adminToken) throw new Error('Silakan login sebagai Admin terlebih dahulu.');
     payload.token = adminToken;
   }
+
+  // Nonce menghubungkan POST ini dengan respons asli yang disimpan backend.
+  // Login memakai alur loginResult tersendiri; logout tetap dikirim tanpa menunggu.
+  if (payload.action !== 'loginAdmin' && payload.action !== 'logoutAdmin') {
+    payload.nonce = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+  }
+
   const frameName = 'simaset_post_frame';
   let frame = document.getElementById(frameName);
   if (!frame) {
@@ -1251,11 +1258,28 @@ async function apiPost(payload) {
     setTimeout(() => form.remove(), 1500);
   }
 
-  // Logout tidak perlu verifikasi perubahan Google Sheets. Token lokal langsung
-  // dihapus oleh logoutAdmin(), sementara permintaan pencabutan token dikirim ke backend.
+  // Logout tidak perlu menunggu respons. Sesi lokal sudah ditutup oleh pemanggil.
   if (payload.action === 'logoutAdmin') {
     return { ok: true, submitted: true };
   }
+
+  // Baca respons asli backend melalui JSONP, bukan hanya mengandalkan iframe.
+  const deadline = Date.now() + 45000;
+  let postResult = null;
+  while (Date.now() < deadline) {
+    await sleepMs(700);
+    postResult = await apiGet('postResult', { nonce: payload.nonce });
+    if (postResult && !postResult.pending) break;
+  }
+
+  if (!postResult || postResult.pending) {
+    throw new Error('Server belum mengirim konfirmasi POST. Periksa deployment Apps Script dan coba lagi.');
+  }
+  if (postResult.ok !== true) {
+    throw new Error(postResult.error || 'Backend menolak permintaan penyimpanan.');
+  }
+
+  // Pertahankan verifikasi baca-ulang Google Sheets yang sudah ada.
   return await verifyApiPost(payload);
 }
 
