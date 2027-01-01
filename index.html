@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SIMASET QR — Pemerintah Desa Sumber Jaya</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css" rel="stylesheet">
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -963,8 +965,8 @@
               <div><label class="block text-xs font-semibold text-slate-600 mb-1">Latitude</label><input id="fLatitude" type="number" step="any" placeholder="-3.xxxxxx" class="w-full border border-slate-300 rounded-lg px-3 py-2" /></div>
               <div><label class="block text-xs font-semibold text-slate-600 mb-1">Longitude</label><input id="fLongitude" type="number" step="any" placeholder="114.xxxxxx" class="w-full border border-slate-300 rounded-lg px-3 py-2" /></div>
             </div>
-            <button type="button" id="btnCaptureGps" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold">Ambil Koordinat GPS Saya</button>
-            <p class="text-[11px] text-slate-500">Pastikan posisi perangkat berada di lokasi aset saat mengambil koordinat.</p>
+            <button type="button" id="btnCaptureGps" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold">Pilih Lokasi di Peta</button>
+            <p class="text-[11px] text-slate-500">Geser peta atau penanda ke lokasi aset, lalu tekan Gunakan Lokasi Ini.</p>
           </div>
           <div class="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
             <div class="flex items-center justify-between gap-2">
@@ -989,6 +991,24 @@
   </div>
 
   </div><!-- /app-shell -->
+
+  <!-- PETA PEMILIH KOORDINAT ASET -->
+  <div id="assetMapModal" class="hidden fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm items-center justify-center p-3 sm:p-5">
+    <div class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200">
+        <div><h2 class="font-bold text-slate-900">Pilih Lokasi Aset</h2><p class="text-xs text-slate-500">Geser peta atau tarik penanda merah ke titik aset.</p></div>
+        <button type="button" id="btnCloseAssetMap" class="text-slate-500 hover:text-slate-900 text-2xl leading-none" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="assetMapCanvas" class="w-full h-[55vh] min-h-[320px] max-h-[560px]"></div>
+      <div class="px-4 py-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="text-xs text-slate-600 flex-1"><span class="font-semibold">Latitude:</span> <span id="assetMapLat">-</span><span class="ml-3 font-semibold">Longitude:</span> <span id="assetMapLng">-</span></div>
+        <div class="flex gap-2 justify-end">
+          <button type="button" id="btnCancelAssetMap" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold">Batal</button>
+          <button type="button" id="btnUseAssetMapLocation" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Gunakan Lokasi Ini</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== FOOTER ==================== -->
   <footer class="no-print w-full border-t border-slate-200 bg-white py-3 text-center text-[11px] text-slate-500">
@@ -1900,19 +1920,53 @@ async function deleteAssetPhotoFromForm_(photoId) {
   } catch (err) { toast('Gagal menghapus foto: ' + err.message, 'error'); }
 }
 
-function captureAssetGps_() {
-  if (!navigator.geolocation) { toast('Browser tidak mendukung GPS.', 'error'); return; }
-  const btn = $('btnCaptureGps');
-  btn.disabled = true; btn.textContent = 'Mengambil koordinat...';
-  navigator.geolocation.getCurrentPosition(pos => {
-    $('fLatitude').value = pos.coords.latitude.toFixed(7);
-    $('fLongitude').value = pos.coords.longitude.toFixed(7);
-    btn.disabled = false; btn.textContent = 'Ambil Koordinat GPS Saya';
-    toast('Koordinat berhasil diambil. Simpan aset untuk menyimpan perubahan.', 'success');
-  }, err => {
-    btn.disabled = false; btn.textContent = 'Ambil Koordinat GPS Saya';
-    toast('GPS tidak berhasil diambil: ' + err.message, 'error');
-  }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+let assetMapPicker_ = null;
+let assetMapMarker_ = null;
+let assetMapChosen_ = null;
+
+function openAssetMapPicker_() {
+  if (!window.mapboxgl) { toast('Peta Mapbox belum berhasil dimuat. Periksa koneksi internet.', 'error'); return; }
+  const modal = $('assetMapModal');
+  modal.classList.remove('hidden'); modal.classList.add('flex');
+  const latValue = $('fLatitude').value, lngValue = $('fLongitude').value;
+  const lat = Number(latValue), lng = Number(lngValue);
+  const hasInput = latValue !== '' && lngValue !== '' && Number.isFinite(lat) && Number.isFinite(lng);
+  const initial = hasInput ? [lng, lat] : [114.8, -3.8];
+  assetMapChosen_ = {lng:initial[0], lat:initial[1]};
+  $('assetMapLat').textContent = assetMapChosen_.lat.toFixed(7);
+  $('assetMapLng').textContent = assetMapChosen_.lng.toFixed(7);
+  if (assetMapPicker_) assetMapPicker_.remove();
+  assetMapPicker_ = null; assetMapMarker_ = null;
+  mapboxgl.accessToken = 'pk.eyJ1Ijoia2hhbnphIiwiYSI6ImNtanFxbHc4YTE1d' + '20zZXNkZnMyd2pndXoifQ.nUyOON5-jeWNinQCEWnMRg';
+  assetMapPicker_ = new mapboxgl.Map({container:'assetMapCanvas',style:'mapbox://styles/mapbox/streets-v12',center:initial,zoom:hasInput?17:12});
+  assetMapPicker_.addControl(new mapboxgl.NavigationControl(), 'top-right');
+  assetMapMarker_ = new mapboxgl.Marker({color:'#dc2626',draggable:true}).setLngLat(initial).addTo(assetMapPicker_);
+  const updateChosen = () => {
+    const p = assetMapMarker_.getLngLat(); assetMapChosen_ = {lng:p.lng,lat:p.lat};
+    $('assetMapLat').textContent = p.lat.toFixed(7); $('assetMapLng').textContent = p.lng.toFixed(7);
+  };
+  assetMapMarker_.on('dragend', updateChosen);
+  assetMapPicker_.on('click', e => { assetMapMarker_.setLngLat(e.lngLat); updateChosen(); });
+  assetMapPicker_.on('load', () => {
+    assetMapPicker_.resize();
+    if (!hasInput && navigator.geolocation) navigator.geolocation.getCurrentPosition(pos => {
+      if (!assetMapPicker_) return;
+      const p = [pos.coords.longitude,pos.coords.latitude];
+      assetMapPicker_.flyTo({center:p,zoom:17}); assetMapMarker_.setLngLat(p); updateChosen();
+    }, () => {}, {enableHighAccuracy:true,timeout:10000,maximumAge:60000});
+  });
+}
+function closeAssetMapPicker_() {
+  $('assetMapModal').classList.add('hidden'); $('assetMapModal').classList.remove('flex');
+  if (assetMapPicker_) assetMapPicker_.remove();
+  assetMapPicker_ = null; assetMapMarker_ = null;
+}
+function useAssetMapLocation_() {
+  if (!assetMapChosen_) return;
+  $('fLatitude').value = assetMapChosen_.lat.toFixed(7);
+  $('fLongitude').value = assetMapChosen_.lng.toFixed(7);
+  closeAssetMapPicker_();
+  toast('Koordinat terisi. Klik Simpan Aset untuk menyimpan perubahan.', 'success');
 }
 
 async function deleteAsset(id) {
@@ -2856,7 +2910,11 @@ function bindEvents() {
     if (e.target === $('editModal')) $('editModal').classList.add('hidden');
   });
   $('editForm').addEventListener('submit', saveAssetForm);
-  $('btnCaptureGps').addEventListener('click', captureAssetGps_);
+  $('btnCaptureGps').addEventListener('click', openAssetMapPicker_);
+  $('btnCloseAssetMap').addEventListener('click', closeAssetMapPicker_);
+  $('btnCancelAssetMap').addEventListener('click', closeAssetMapPicker_);
+  $('btnUseAssetMapLocation').addEventListener('click', useAssetMapLocation_);
+  $('assetMapModal').addEventListener('click', e => { if (e.target === $('assetMapModal')) closeAssetMapPicker_(); });
   $('fAssetPhotos').addEventListener('change', stageSelectedAssetPhotos_);
   $('assetPhotoManager').addEventListener('click', e => {
     const clear = e.target.closest('[data-photo-clear]');
