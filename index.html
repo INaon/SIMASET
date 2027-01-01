@@ -521,12 +521,13 @@
           <div class="flex items-center gap-2">
             <span>Baris per halaman:</span>
             <select id="pageSizeSelect" class="border border-slate-300 rounded px-2 py-1 bg-white">
-              <option value="25" selected>25</option>
+              <option value="10" selected>10</option>
+              <option value="25">25</option>
               <option value="50">50</option>
               <option value="100">100</option>
               <option value="9999">Semua</option>
             </select>
-            <span id="pageInfo" class="ml-1">1–25 dari 302</span>
+            <span id="pageInfo" class="ml-1">1–10 dari 302</span>
           </div>
           <div class="flex items-center gap-1" id="paginationBtns"></div>
         </div>
@@ -1020,7 +1021,7 @@ let assets = [];
 let settings = { ...DEFAULT_SETTINGS };
 let selectedIds = new Set();
 let currentPage = 1;
-let pageSize = 25;
+let pageSize = 10;
 let currentDetailId = null;
 let pendingImportItems = [];
 let pendingSourceName = '';
