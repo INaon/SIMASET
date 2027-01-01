@@ -1066,7 +1066,7 @@ let remoteSyncTimer = null;
 let remoteSyncBusy = false;
 let remoteSyncQueued = false;
 
-function apiGet(action) {
+function apiGet(action, params = {}) {
   return new Promise((resolve, reject) => {
     const callback = 'simasetJsonp_' + Date.now() + '_' + Math.floor(Math.random()*100000);
     const script = document.createElement('script');
@@ -1074,7 +1074,8 @@ function apiGet(action) {
     function cleanup(){ clearTimeout(timer); try { delete window[callback]; } catch(e) { window[callback]=undefined; } script.remove(); }
     window[callback] = data => { cleanup(); resolve(data); };
     script.onerror = () => { cleanup(); reject(new Error('Tidak dapat membaca data dari Apps Script.')); };
-    script.src = SIMASET_API_URL + '?action=' + encodeURIComponent(action) + '&callback=' + callback + '&_=' + Date.now();
+    const query = new URLSearchParams({ action, ...params, callback, _: String(Date.now()) });
+    script.src = SIMASET_API_URL + '?' + query.toString();
     document.head.appendChild(script);
   });
 }
@@ -2550,12 +2551,13 @@ function setAdminUi_(loggedIn) {
   }
 }
 
-function submitAdminLogin_(e) {
+async function submitAdminLogin_(e) {
   e.preventDefault();
   if (adminLoginBusy) return;
 
   const username = $('adminUsername').value.trim();
   const password = $('adminPassword').value;
+  // Backend menerima nonce alfanumerik/underscore/hyphen untuk mengambil hasil login.
   const nonce = 'auth_' + Date.now() + '_' + Math.random().toString(36).slice(2);
   const frameName = 'simaset_post_frame';
   let frame = document.getElementById(frameName);
@@ -2572,33 +2574,6 @@ function submitAdminLogin_(e) {
   $('btnSubmitAdminLogin').disabled = true;
   $('btnSubmitAdminLogin').textContent = 'Memeriksa...';
   $('adminLoginError').classList.add('hidden');
-
-  const onMessage = event => {
-    // HtmlService dapat menjalankan respons dalam iframe sandbox bertingkat.
-    // Validasi nonce unik per permintaan, bukan hanya event.source.
-    const data = event.data;
-    if (!data || data.type !== 'SIMASET_AUTH_RESULT' || data.nonce !== nonce) return;
-
-    window.removeEventListener('message', onMessage);
-    adminLoginBusy = false;
-    $('btnSubmitAdminLogin').disabled = false;
-    $('btnSubmitAdminLogin').textContent = 'Masuk sebagai Admin';
-
-    if (!data.result || !data.result.ok || !data.result.token) {
-      $('adminLoginError').textContent = data.result?.error || 'Login gagal.';
-      $('adminLoginError').classList.remove('hidden');
-      return;
-    }
-
-    adminToken = data.result.token;
-    adminUsername = data.result.username || username;
-    $('adminPassword').value = '';
-    $('adminLoginModal').classList.add('hidden');
-    setAdminUi_(true);
-    toast('Berhasil login sebagai Admin.', 'success');
-  };
-
-  window.addEventListener('message', onMessage);
 
   const form = document.createElement('form');
   form.method = 'POST';
@@ -2617,20 +2592,52 @@ function submitAdminLogin_(e) {
   });
   form.appendChild(input);
   document.body.appendChild(form);
-  form.submit();
-  setTimeout(() => form.remove(), 1500);
 
-  setTimeout(() => {
-    if (!adminLoginBusy) return;
-    window.removeEventListener('message', onMessage);
+  let completed = false;
+  const finish = () => {
+    completed = true;
     adminLoginBusy = false;
     $('btnSubmitAdminLogin').disabled = false;
     $('btnSubmitAdminLogin').textContent = 'Masuk sebagai Admin';
-    $('adminLoginError').textContent = 'Server tidak merespons. Periksa deployment Apps Script.';
-    $('adminLoginError').classList.remove('hidden');
-  }, 25000);
-}
+    form.remove();
+  };
 
+  try {
+    form.submit();
+    // Hasil POST disimpan backend di CacheService, lalu dibaca melalui JSONP.
+    const deadline = Date.now() + 25000;
+    let result = null;
+    while (Date.now() < deadline) {
+      await sleepMs(700);
+      result = await apiGet('loginResult', { nonce });
+      if (result && result.pending) continue;
+      break;
+    }
+
+    finish();
+    if (!result || result.pending) {
+      $('adminLoginError').textContent = 'Server belum memberikan hasil login. Periksa deployment Apps Script dan coba lagi.';
+      $('adminLoginError').classList.remove('hidden');
+      return;
+    }
+    if (!result.ok || !result.token) {
+      $('adminLoginError').textContent = result.error || 'Login gagal. Periksa username dan password.';
+      $('adminLoginError').classList.remove('hidden');
+      return;
+    }
+
+    adminToken = result.token;
+    adminUsername = result.username || username;
+    $('adminPassword').value = '';
+    $('adminLoginModal').classList.add('hidden');
+    setAdminUi_(true);
+    toast('Berhasil login sebagai Admin.', 'success');
+  } catch (err) {
+    if (!completed) finish();
+    $('adminLoginError').textContent = err.message || 'Tidak dapat menghubungi server login.';
+    $('adminLoginError').classList.remove('hidden');
+  }
+}
 async function logoutAdmin() {
   const token = adminToken;
   if (!token) return;
