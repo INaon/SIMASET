@@ -1809,10 +1809,20 @@ async function saveAssetForm(e) {
 
     }
     saveAssetsLocalOnly();
-    if (Object.keys(pendingAssetPhotos_).length) {
+    const photoSlots = Object.keys(pendingAssetPhotos_).map(Number).sort((a, b) => a - b);
+    if (photoSlots.length) {
       try {
-        for (const slot of Object.keys(pendingAssetPhotos_).map(Number).sort((a,b)=>a-b)) {
-          const photoResult = await apiPost({action:'uploadAssetPhoto', asset_id:obj.id, urutan:slot, data_url:pendingAssetPhotos_[slot], keterangan:''});
+        for (let i = 0; i < photoSlots.length; i++) {
+          const slot = photoSlots[i];
+          if (saveButton) saveButton.textContent = `Mengunggah foto ${i + 1}/${photoSlots.length}...`;
+          toast(`Mengunggah foto slot ${slot} (${i + 1}/${photoSlots.length})...`, 'info');
+          const photoResult = await apiPost({
+            action: 'uploadAssetPhoto',
+            asset_id: obj.id,
+            urutan: slot,
+            data_url: pendingAssetPhotos_[slot],
+            keterangan: ''
+          });
           if (photoResult && Array.isArray(photoResult.photos)) obj.fotos = photoResult.photos;
         }
         pendingAssetPhotos_ = {};
@@ -1894,18 +1904,18 @@ async function compressAssetPhoto_(file) {
     el.onerror = reject;
     el.src = dataUrl;
   });
-  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(img.width * scale));
   canvas.height = Math.max(1, Math.round(img.height * scale));
   canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-  let quality = 0.82;
+  let quality = 0.78;
   let output = canvas.toDataURL('image/jpeg', quality);
-  while (output.length > 1600000 && quality > 0.45) {
+  while (output.length > 450000 && quality > 0.35) {
     quality -= 0.08;
     output = canvas.toDataURL('image/jpeg', quality);
   }
-  if (output.length > 1600000) throw new Error('Ukuran foto masih terlalu besar setelah kompresi.');
+  if (output.length > 600000) throw new Error('Ukuran foto masih terlalu besar setelah kompresi.');
   return output;
 }
 
