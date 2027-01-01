@@ -2096,6 +2096,104 @@ function parseSipadesLines(lines) {
   return [...seen.values()];
 }
 
+async function handleSpreadsheetOrJsonUpload(file) {
+  const input = $('excelFileInput');
+  const card = $('importPreviewCard');
+  const statusText = $('previewSummary');
+  pendingImportItems = [];
+  card.classList.add('hidden');
+  try {
+    if (!file) return;
+    if (!window.XLSX && !file.name.toLowerCase().endsWith('.json')) {
+      throw new Error('Library Excel belum termuat. Muat ulang halaman dan coba lagi.');
+    }
+    let rows = [];
+    const ext = file.name.toLowerCase().split('.').pop();
+    if (ext === 'json') {
+      const parsed = JSON.parse(await file.text());
+      rows = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.assets) ? parsed.assets : []);
+      if (!rows.length) throw new Error('JSON tidak berisi daftar aset yang dikenali.');
+    } else {
+      const data = await file.arrayBuffer();
+      const wb = XLSX.read(data, {type:'array', cellDates:false});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      if (!ws) throw new Error('Sheet pertama tidak ditemukan.');
+      const matrix = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:false});
+      const headerIndex = matrix.findIndex(row => {
+        const h = row.map(v => String(v || '').toLowerCase()).join('|');
+        return /kode/.test(h) && /(nama|uraian|jenis barang)/.test(h);
+      });
+      if (headerIndex < 0) throw new Error('Baris judul kolom tidak ditemukan. Pastikan ada kolom Kode Barang dan Nama Barang.');
+      const headers = matrix[headerIndex].map(v => String(v || '').trim());
+      rows = matrix.slice(headerIndex + 1).filter(row => row.some(v => String(v || '').trim())).map(row => {
+        const obj = {};
+        headers.forEach((h,i) => { if (h) obj[h] = row[i] ?? ''; });
+        return obj;
+      });
+    }
+    const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const aliases = {
+      kode:['kode','kodebarang','kodeaset','kodebarangaset','kodebaranginventaris'],
+      reg:['reg','register','nomorregister','noregister'],
+      nama:['nama','namabarang','jenisbarang','uraian','nam aset','namabarangaset'],
+      kib:['kib','golongan'],
+      merk:['merk','merek','type','tipe'],
+      ukuran:['ukuran','ukurantype','dimensi'],
+      bahan:['bahan','konstruksi','material'],
+      tahun:['tahun','tahunperolehan','tahunpembelian'],
+      asal:['asal','asalusul','caraperolehan'],
+      harga:['harga','nilaiperolehan','nilaibarang','jumlahnilai','nilaiperolehanbarang'],
+      kondisi:['kondisi','keadaan'],
+      lokasi:['lokasi','alamat','letak'],
+      pj:['pj','penanggungjawab','penggunabarang'],
+      ket:['ket','keterangan','catatan'],
+      polisi:['polisi','nomorpolisi','nopol'],
+      bpkb:['bpkb','nomorbpkb'],
+      rangka:['rangka','nomorrangka'],
+      mesin:['mesin','nomormesin']
+    };
+    const parsed = [];
+    for (const row of rows) {
+      const lookup = {};
+      Object.keys(row).forEach(k => lookup[norm(k)] = row[k]);
+      const get = key => {
+        for (const a of aliases[key]) if (lookup[a] !== undefined && String(lookup[a]).trim() !== '') return String(lookup[a]).trim();
+        return '';
+      };
+      let kode = get('kode').replace(/\\s+/g,'').replace(/\\.+/g,'.').replace(/\\.$/,'');
+      const nama = get('nama');
+      if (!kode || !nama) continue;
+      let kib = get('kib');
+      if (!/^KIB\\s*[ABCD]$/i.test(kib)) kib = kibFromKode(kode);
+      else kib = kib.toUpperCase().replace(/\\s+/g,' ');
+      const reg = get('reg') || kode.split('.').pop();
+      const priceRaw = get('harga').replace(/[^0-9,.-]/g,'');
+      let harga = Number(priceRaw);
+      if (priceRaw.includes('.') && priceRaw.includes(',')) harga = parseIndoPrice(priceRaw);
+      else if (/^\\d{1,3}(\\.\\d{3})+$/.test(priceRaw)) harga = parseIndoPrice(priceRaw);
+      if (!Number.isFinite(harga)) harga = 0;
+      parsed.push({
+        id:kode, kib, kategori:KIB_CATEGORIES[kib] || 'Lainnya', kode, reg, nama,
+        merk:get('merk') || '-', ukuran:get('ukuran') || '-', bahan:get('bahan') || '-',
+        tahun:Number(get('tahun')) || 0, asal:get('asal') || 'Tidak diketahui',
+        harga, kondisi:get('kondisi') || 'Baik', lokasi:get('lokasi') || '',
+        pj:get('pj') || '', ket:get('ket') || '', polisi:get('polisi') || '',
+        bpkb:get('bpkb') || '', rangka:get('rangka') || '', mesin:get('mesin') || ''
+      });
+    }
+    if (!parsed.length) throw new Error('File terbaca, tetapi tidak ada baris aset valid. Pastikan kolom Kode Barang dan Nama Barang terisi.');
+    showImportPreview(parsed, file.name);
+  } catch (err) {
+    card.classList.remove('hidden');
+    statusText.textContent = 'Gagal membaca file: ' + (err.message || err);
+    $('previewSourceName').textContent = file?.name || 'File';
+    $('previewTableBody').innerHTML = '';
+    toast('File belum dapat diproses: ' + (err.message || err), 'error');
+  } finally {
+    if (input) input.value = '';
+  }
+}
+
 function showImportPreview(items, sourceName) {
   pendingImportItems = items;
   pendingSourceName = sourceName;
