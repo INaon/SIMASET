@@ -1063,6 +1063,69 @@ let remoteReady = false;
 let adminToken = '';
 let adminUsername = '';
 let adminLoginBusy = false;
+const ADMIN_IDLE_LIMIT_MS = 15 * 60 * 1000;
+const ADMIN_SESSION_KEY = 'SIMASET_ADMIN_SESSION';
+let adminLastActivity = 0;
+let adminIdleTimer = null;
+let adminTouchTimer = null;
+
+function saveAdminSession_() {
+  if (!adminToken) return;
+  try {
+    sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({
+      token: adminToken, username: adminUsername, lastActivity: adminLastActivity
+    }));
+  } catch (e) {}
+}
+function clearAdminSession_() {
+  try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch (e) {}
+  clearTimeout(adminIdleTimer);
+  clearInterval(adminTouchTimer);
+}
+function restoreAdminSession_() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY) || 'null');
+    if (!saved || !saved.token || !saved.lastActivity ||
+        Date.now() - Number(saved.lastActivity) >= ADMIN_IDLE_LIMIT_MS) {
+      clearAdminSession_();
+      return false;
+    }
+    adminToken = saved.token;
+    adminUsername = saved.username || 'Admin';
+    adminLastActivity = Number(saved.lastActivity);
+    startAdminIdleWatch_();
+    return true;
+  } catch (e) {
+    clearAdminSession_();
+    return false;
+  }
+}
+function recordAdminActivity_() {
+  if (!adminToken) return;
+  adminLastActivity = Date.now();
+  saveAdminSession_();
+  scheduleAdminIdleCheck_();
+}
+function scheduleAdminIdleCheck_() {
+  clearTimeout(adminIdleTimer);
+  if (!adminToken) return;
+  const remaining = ADMIN_IDLE_LIMIT_MS - (Date.now() - adminLastActivity);
+  if (remaining <= 0) {
+    logoutAdmin(true);
+    return;
+  }
+  adminIdleTimer = setTimeout(() => logoutAdmin(true), remaining);
+}
+function startAdminIdleWatch_() {
+  clearTimeout(adminIdleTimer);
+  if (!adminToken) return;
+  scheduleAdminIdleCheck_();
+}
+function bindAdminActivityWatch_() {
+  ['click','keydown','mousemove','scroll','touchstart'].forEach(evt => {
+    document.addEventListener(evt, recordAdminActivity_, {passive:true});
+  });
+}
 let remoteSyncTimer = null;
 let remoteSyncBusy = false;
 let remoteSyncQueued = false;
@@ -2666,6 +2729,9 @@ async function submitAdminLogin_(e) {
 
     adminToken = result.token;
     adminUsername = result.username || username;
+    adminLastActivity = Date.now();
+    saveAdminSession_();
+    startAdminIdleWatch_();
     $('adminPassword').value = '';
     $('adminLoginModal').classList.add('hidden');
     setAdminUi_(true);
@@ -2683,8 +2749,11 @@ function logoutAdmin() {
   // Keluar secara instan di antarmuka; pencabutan token server berjalan di belakang.
   adminToken = '';
   adminUsername = '';
+  clearAdminSession_();
   setAdminUi_(false);
-  toast('Anda telah keluar dari akun Admin.', 'info');
+  toast(arguments[0] === true
+    ? 'Sesi Admin berakhir karena tidak ada aktivitas selama 15 menit.'
+    : 'Anda telah keluar dari akun Admin.', 'info');
 
   // Tidak menunggu jaringan agar pengguna langsung kembali ke Mode Pengunjung.
   apiPost({ action: 'logoutAdmin', token }).catch(() => {
@@ -2692,7 +2761,9 @@ function logoutAdmin() {
   });
 }
 async function init() {
-  setAdminUi_(false);
+  const restoredAdmin = restoreAdminSession_();
+  setAdminUi_(restoredAdmin);
+  bindAdminActivityWatch_();
   loadState();
   populateYearFilter();
   updateHeaderAndKpis();
