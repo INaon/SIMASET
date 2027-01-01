@@ -2089,6 +2089,7 @@ function showImportPreview(items, sourceName) {
 }
 
 function confirmImport() {
+  if (!requireAdminUi_()) return;
   const checkedIdxs = [...document.querySelectorAll('.prev-chk:checked')].map(el => Number(el.dataset.idx));
   const selected = checkedIdxs.map(i => pendingImportItems[i]).filter(Boolean);
   if (!selected.length) { toast('Pilih minimal 1 baris untuk diimpor.', 'error'); return; }
@@ -2435,6 +2436,7 @@ function bindEvents() {
   $('btnExportCsv').addEventListener('click', exportCsv);
   $('btnExportJson').addEventListener('click', exportJson);
   $('btnResetDefault').addEventListener('click', () => {
+    if (!requireAdminUi_()) return;
     if (!confirm('Reset seluruh data kembali ke 302 aset awal ? Perubahan yang belum dibackup akan hilang.')) return;
     assets = DEFAULT_ASSETS.map(x => ({ ...x }));
     selectedIds.clear();
