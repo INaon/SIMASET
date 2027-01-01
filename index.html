@@ -1154,7 +1154,7 @@ async function verifyApiPost(payload) {
   let lastResult = null;
   for (let attempt = 0; attempt < 6; attempt++) {
     await sleepMs(attempt === 0 ? 900 : 700);
-    if (action === 'syncAssets' || action === 'bulkImport') {
+    if (action === 'syncAssets' || action === 'bulkImport' || action === 'replaceAssets') {
       lastResult = await apiGet('listAssets');
       const expected = Array.isArray(payload.assets) ? payload.assets.filter(a => a && a.id) : [];
       const actual = Array.isArray(lastResult.data) ? lastResult.data : [];
@@ -1163,7 +1163,7 @@ async function verifyApiPost(payload) {
       const verified = lastResult.ok && expected.every(item => {
         const saved = byId.get(String(item.id));
         return saved && fields.every(key => String(saved[key] ?? '') === String(item[key] ?? ''));
-      }) && (action === 'syncAssets' || actual.length === expected.length);
+      }) && (action === 'replaceAssets' ? actual.length === expected.length : (action === 'syncAssets' || actual.length === expected.length));
       if (verified) return {ok:true, verified:true, count:actual.length};
     } else if (action === 'deleteAsset') {
       lastResult = await apiGet('listAssets');
@@ -2172,22 +2172,46 @@ function showImportPreview(items, sourceName) {
   $('importPreviewCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function confirmImport() {
+async function confirmImport() {
   if (!requireAdminUi_()) return;
   const checkedIdxs = [...document.querySelectorAll('.prev-chk:checked')].map(el => Number(el.dataset.idx));
   const selected = checkedIdxs.map(i => pendingImportItems[i]).filter(Boolean);
   if (!selected.length) { toast('Pilih minimal 1 baris untuk diimpor.', 'error'); return; }
 
   const mode = $('importMode').value;
+  const beforeCount = assets.length;
   if (mode === 'replace') {
-    assets = selected;
-    selectedIds.clear();
-    toast(`Database diganti dengan ${selected.length} item dari ${pendingSourceName}.`);
+    const ok = confirm(
+      'KONFIRMASI GANTI SELURUH DATABASE\\n\\n' +
+      'Aset saat ini: ' + beforeCount + '\\n' +
+      'Aset pengganti: ' + selected.length + '\\n\\n' +
+      'Sistem akan membuat backup otomatis di Google Sheets sebelum mengganti data. Lanjutkan?'
+    );
+    if (!ok) return;
+    try {
+      toast('Membuat backup dan mengganti database. Mohon tunggu...', 'info');
+      await apiPost({action:'replaceAssets', assets:selected});
+      assets = selected;
+      selectedIds.clear();
+      saveAssetsLocalOnly();
+      toast('Database berhasil diganti. Backup otomatis sudah dibuat.', 'success');
+    } catch (err) {
+      toast('Penggantian dibatalkan: ' + err.message, 'error');
+      return;
+    }
   } else if (mode === 'add_new') {
     const existing = new Set(assets.map(a => a.kode));
     const added = selected.filter(x => !existing.has(x.kode));
-    assets.push(...added);
-    toast(`${added.length} aset baru ditambahkan (${selected.length - added.length} duplikat dilewati).`);
+    if (!added.length) { toast('Tidak ada aset baru untuk ditambahkan.', 'info'); return; }
+    try {
+      await apiPost({action:'bulkImport', assets:added});
+      assets.push(...added);
+      saveAssetsLocalOnly();
+      toast(added.length + ' aset baru berhasil ditambahkan; duplikat dilewati.', 'success');
+    } catch (err) {
+      toast('Impor gagal: ' + err.message, 'error');
+      return;
+    }
   } else {
     const map = new Map(assets.map(a => [a.kode, a]));
     let upd = 0, add = 0;
@@ -2201,10 +2225,17 @@ function confirmImport() {
         add++;
       }
     });
-    assets = [...map.values()];
-    toast(`Berhasil impor: ${add} aset baru ditambahkan, ${upd} aset diperbarui.`);
+    const merged = [...map.values()];
+    try {
+      await apiPost({action:'syncAssets', assets:merged});
+      assets = merged;
+      saveAssetsLocalOnly();
+      toast('Impor berhasil: ' + add + ' aset baru, ' + upd + ' aset diperbarui.', 'success');
+    } catch (err) {
+      toast('Impor gagal: ' + err.message, 'error');
+      return;
+    }
   }
-  saveAssets();
   populateYearFilter();
   updateHeaderAndKpis();
   renderTable();
