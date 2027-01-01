@@ -348,8 +348,40 @@
         </div>
         <p class="text-xs sm:text-sm text-slate-300" id="headerSubtitle">Desa Sumber Jaya · Kec. Kintap, Kab. Tanah Laut · Prov. Kalimantan Selatan</p>
       </div>
+      <div class="ml-auto flex items-center gap-2 shrink-0">
+        <span id="adminStatus" class="hidden sm:inline text-[11px] text-slate-300">Mode Pengunjung</span>
+        <button id="btnAdminLogin" type="button" class="px-3 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-bold">Login Admin</button>
+        <button id="btnAdminLogout" type="button" class="hidden px-3 py-2 rounded-lg border border-slate-500 hover:bg-slate-800 text-white text-xs font-semibold">Logout</button>
+      </div>
     </div>
   </header>
+
+  <!-- LOGIN ADMIN -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <div class="text-xs font-bold tracking-widest text-emerald-700 uppercase">SIMASET</div>
+          <h2 class="text-xl font-extrabold text-slate-900">Login Admin</h2>
+          <p class="text-xs text-slate-500 mt-1">Masuk untuk mengelola data aset desa.</p>
+        </div>
+        <button id="btnCloseAdminLogin" type="button" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="adminLoginForm" class="space-y-3">
+        <div>
+          <label for="adminUsername" class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+          <input id="adminUsername" autocomplete="username" required class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+        </div>
+        <div>
+          <label for="adminPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+          <input id="adminPassword" type="password" autocomplete="current-password" required class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+        </div>
+        <p id="adminLoginError" class="hidden text-xs text-rose-600"></p>
+        <button id="btnSubmitAdminLogin" type="submit" class="w-full rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm py-2.5">Masuk sebagai Admin</button>
+      </form>
+      <p class="text-[10px] text-slate-400 mt-4">Akses pengunjung tetap tersedia tanpa login.</p>
+    </div>
+  </div>
 
   <!-- SIDEBAR KIRI + AREA KERJA -->
   <div class="app-shell">
@@ -1027,6 +1059,9 @@ function toast(msg, type = 'success') {
 // ==================== GOOGLE SHEETS API ====================
 const SIMASET_API_URL = 'https://script.google.com/macros/s/AKfycbzDpWGKUN3WJPIyv04UpfZ3SM4KK-GCFDK65M1vw5yVHkXXxuqE2Ihp2OXEXkWmIT_A/exec';
 let remoteReady = false;
+let adminToken = '';
+let adminUsername = '';
+let adminLoginBusy = false;
 let remoteSyncTimer = null;
 let remoteSyncBusy = false;
 let remoteSyncQueued = false;
@@ -1086,6 +1121,11 @@ async function verifyApiPost(payload) {
 }
 
 async function apiPost(payload) {
+  payload = { ...payload };
+  if (payload.action !== 'loginAdmin' && payload.action !== 'logoutAdmin') {
+    if (!adminToken) throw new Error('Silakan login sebagai Admin terlebih dahulu.');
+    payload.token = adminToken;
+  }
   const frameName = 'simaset_post_frame';
   let frame = document.getElementById(frameName);
   if (!frame) {
@@ -1142,7 +1182,7 @@ function queueRemoteSync() {
 }
 
 async function syncAssetsToRemote() {
-  if (!remoteReady) return;
+  if (!remoteReady || !adminToken) return;
   if (remoteSyncBusy) { remoteSyncQueued=true; return; }
   remoteSyncBusy=true;
   try {
@@ -1176,6 +1216,7 @@ function saveAssets() {
 }
 
 function saveSettings() {
+  if (!requireAdminUi_()) return;
   localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
   if (remoteReady) apiPost({action:'saveSettings', settings}).catch(err => toast('Pengaturan tersimpan lokal, sinkronisasi gagal: '+err.message, 'error'));
 }
@@ -1559,6 +1600,7 @@ function openEdit(id = null) {
 
 function saveAssetForm(e) {
   e.preventDefault();
+  if (!requireAdminUi_()) return;
   const origId = $('fOrigId').value;
   const kode = $('fKode').value.trim();
   const kib = $('fKib').value;
@@ -1606,6 +1648,7 @@ function saveAssetForm(e) {
 }
 
 function deleteAsset(id) {
+  if (!requireAdminUi_()) return;
   const a = assets.find(x => x.id === id);
   if (!a) return;
   if (!confirm(`Hapus aset "${a.nama}" (${a.kode})?`)) return;
@@ -2287,6 +2330,15 @@ function handleHashRoute() {
 
 // ==================== EVENT LISTENERS & INIT ====================
 function bindEvents() {
+  // Admin authentication controls
+  $('btnAdminLogin').addEventListener('click', openAdminLogin_);
+  $('btnCloseAdminLogin').addEventListener('click', closeAdminLogin_);
+  $('adminLoginModal').addEventListener('click', e => {
+    if (e.target === $('adminLoginModal')) closeAdminLogin_();
+  });
+  $('adminLoginForm').addEventListener('submit', submitAdminLogin_);
+  $('btnAdminLogout').addEventListener('click', logoutAdmin_);
+
   // Navigation
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -2456,7 +2508,144 @@ function bindEvents() {
   window.addEventListener('hashchange', handleHashRoute);
 }
 
+function requireAdminUi_() {
+  if (adminToken) return true;
+  toast('Fitur ini khusus Admin. Silakan login terlebih dahulu.', 'error');
+  openAdminLogin_();
+  return false;
+}
+
+function openAdminLogin_() {
+  $('adminLoginError').classList.add('hidden');
+  $('adminLoginError').textContent = '';
+  $('adminLoginModal').classList.remove('hidden');
+  setTimeout(() => $('adminUsername').focus(), 50);
+}
+
+function closeAdminLogin_() {
+  if (adminLoginBusy) return;
+  $('adminLoginModal').classList.add('hidden');
+}
+
+function setAdminUi_(loggedIn) {
+  $('btnAdminLogin').classList.toggle('hidden', loggedIn);
+  $('btnAdminLogout').classList.toggle('hidden', !loggedIn);
+  $('adminStatus').textContent = loggedIn
+    ? 'Admin: ' + adminUsername
+    : 'Mode Pengunjung';
+
+  document.querySelectorAll(
+    '#btnAddAsset, #btnConfirmImport, #btnResetDefault, #btnSaveSettings'
+  ).forEach(el => {
+    if (el) el.classList.toggle('hidden', !loggedIn);
+  });
+
+  // Panel impor hanya dapat dibuka Admin.
+  const importTab = document.querySelector('.tab-btn[data-tab="import"]');
+  if (importTab) importTab.classList.toggle('hidden', !loggedIn);
+
+  if (!loggedIn) {
+    $('editModal').classList.add('hidden');
+    $('importPreviewCard').classList.add('hidden');
+  }
+}
+
+function submitAdminLogin_(e) {
+  e.preventDefault();
+  if (adminLoginBusy) return;
+
+  const username = $('adminUsername').value.trim();
+  const password = $('adminPassword').value;
+  const nonce = 'auth_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+  const frameName = 'simaset_post_frame';
+  let frame = document.getElementById(frameName);
+
+  if (!frame) {
+    frame = document.createElement('iframe');
+    frame.name = frameName;
+    frame.id = frameName;
+    frame.style.display = 'none';
+    document.body.appendChild(frame);
+  }
+
+  adminLoginBusy = true;
+  $('btnSubmitAdminLogin').disabled = true;
+  $('btnSubmitAdminLogin').textContent = 'Memeriksa...';
+  $('adminLoginError').classList.add('hidden');
+
+  const onMessage = event => {
+    if (event.source !== frame.contentWindow) return;
+    const data = event.data;
+    if (!data || data.type !== 'SIMASET_AUTH_RESULT' || data.nonce !== nonce) return;
+
+    window.removeEventListener('message', onMessage);
+    adminLoginBusy = false;
+    $('btnSubmitAdminLogin').disabled = false;
+    $('btnSubmitAdminLogin').textContent = 'Masuk sebagai Admin';
+
+    if (!data.result || !data.result.ok || !data.result.token) {
+      $('adminLoginError').textContent = data.result?.error || 'Login gagal.';
+      $('adminLoginError').classList.remove('hidden');
+      return;
+    }
+
+    adminToken = data.result.token;
+    adminUsername = data.result.username || username;
+    $('adminPassword').value = '';
+    $('adminLoginModal').classList.add('hidden');
+    setAdminUi_(true);
+    toast('Berhasil login sebagai Admin.', 'success');
+  };
+
+  window.addEventListener('message', onMessage);
+
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = SIMASET_API_URL;
+  form.target = frameName;
+  form.style.display = 'none';
+
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'payload';
+  input.value = JSON.stringify({
+    action: 'loginAdmin',
+    username,
+    password,
+    nonce
+  });
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+  setTimeout(() => form.remove(), 1500);
+
+  setTimeout(() => {
+    if (!adminLoginBusy) return;
+    window.removeEventListener('message', onMessage);
+    adminLoginBusy = false;
+    $('btnSubmitAdminLogin').disabled = false;
+    $('btnSubmitAdminLogin').textContent = 'Masuk sebagai Admin';
+    $('adminLoginError').textContent = 'Server tidak merespons. Periksa deployment Apps Script.';
+    $('adminLoginError').classList.remove('hidden');
+  }, 25000);
+}
+
+async function logoutAdmin() {
+  const token = adminToken;
+  if (!token) return;
+  try {
+    await apiPost({ action: 'logoutAdmin', token });
+  } catch (err) {
+    // Token lokal tetap dihapus meskipun jaringan sedang bermasalah.
+  }
+  adminToken = '';
+  adminUsername = '';
+  setAdminUi_(false);
+  toast('Anda telah keluar dari akun Admin.', 'info');
+}
+
 async function init() {
+  setAdminUi_(false);
   loadState();
   populateYearFilter();
   updateHeaderAndKpis();
