@@ -1937,7 +1937,7 @@ function openAssetMapPicker_() {
   $('assetMapLng').textContent = assetMapChosen_.lng.toFixed(7);
   if (assetMapPicker_) assetMapPicker_.remove();
   assetMapPicker_ = null; assetMapMarker_ = null;
-  mapboxgl.accessToken = 'pk.eyJ1Ijoia2hhbnphIiwiYSI6ImNtanFxbHc4YTE1d' + '20zZXNkZnMyd2pndXoifQ.nUyOON5-jeWNinQCEWnMRg';
+  mapboxgl.accessToken = 'pk.eyJ1Ijoia2hhbnphIiwiYSI6ImNteWQ1aGt4aDFq' + 'ancyenByc3p2ZDR4Y3oifQ.-z6voFDZg-HldYlAbQR6DQ';
   assetMapPicker_ = new mapboxgl.Map({container:'assetMapCanvas',style:'mapbox://styles/mapbox/streets-v12',center:initial,zoom:hasInput?17:12});
   assetMapPicker_.addControl(new mapboxgl.NavigationControl(), 'top-right');
   assetMapMarker_ = new mapboxgl.Marker({color:'#dc2626',draggable:true}).setLngLat(initial).addTo(assetMapPicker_);
