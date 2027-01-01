@@ -1027,6 +1027,7 @@ let selectedIds = new Set();
 let currentPage = 1;
 let pageSize = 10;
 let currentDetailId = null;
+let pendingAssetPhotos_ = {};
 let pendingImportItems = [];
 let pendingSourceName = '';
 
@@ -1705,8 +1706,10 @@ function openEdit(id = null) {
   $('fKet').value = a ? (a.ket || '') : '';
   $('fLatitude').value = a && a.latitude !== '' && a.latitude != null ? a.latitude : '';
   $('fLongitude').value = a && a.longitude !== '' && a.longitude != null ? a.longitude : '';
+  pendingAssetPhotos_ = {};
+  $('fAssetPhotos').value = '';
   renderAssetPhotoManager_(a ? (a.fotos || []) : []);
-  $('assetPhotoUploadArea').classList.toggle('hidden', !a);
+  $('assetPhotoUploadArea').classList.remove('hidden');
   $('editModal').classList.remove('hidden');
 }
 
@@ -1757,11 +1760,24 @@ async function saveAssetForm(e) {
       toast('Aset baru berhasil ditambahkan dan diverifikasi di server.', 'success');
     }
     saveAssetsLocalOnly();
+    if (Object.keys(pendingAssetPhotos_).length) {
+      try {
+        for (const slot of Object.keys(pendingAssetPhotos_).map(Number).sort((a,b)=>a-b)) {
+          await apiPost({action:'uploadAssetPhoto', asset_id:obj.id, urutan:slot, data_url:pendingAssetPhotos_[slot], keterangan:''});
+        }
+        pendingAssetPhotos_ = {};
+        await loadRemoteDatabase();
+        toast('Data aset dan foto berhasil disimpan.', 'success');
+      } catch (photoErr) {
+        toast('Data aset tersimpan, tetapi foto belum berhasil disimpan: ' + photoErr.message, 'error');
+        renderAssetPhotoManager_((assets.find(x => x.id === obj.id) || {}).fotos || []);
+        return;
+      }
+    }
     populateYearFilter();
     updateHeaderAndKpis();
     renderTable();
     $('editModal').classList.add('hidden');
-    if (!origId) toast('Aset tersimpan. Buka Edit Aset untuk menambahkan foto.', 'info');
   } catch (err) {
     toast('Penyimpanan gagal: ' + err.message, 'error');
   }
@@ -1776,13 +1792,39 @@ function driveImageUrl_(photo) {
 
 function renderAssetPhotoManager_(photos) {
   const list = Array.isArray(photos) ? photos.slice(0, 4) : [];
-  $('assetPhotoCount').textContent = list.length + '/4 foto';
+  const count = new Set([...list.map(p => Number(p.urutan)), ...Object.keys(pendingAssetPhotos_).map(Number)]).size;
+  $('assetPhotoCount').textContent = count + '/4 foto';
   $('assetPhotoManager').innerHTML = [1,2,3,4].map(slot => {
+    const staged = pendingAssetPhotos_[slot];
     const photo = list.find(p => Number(p.urutan) === slot);
+    if (staged) return '<div class="relative rounded-lg overflow-hidden border-2 border-amber-400 bg-white"><img src="' + staged + '" alt="Pratinjau foto aset ' + slot + '" class="w-full h-24 object-cover" /><div class="p-1.5 flex items-center justify-between gap-1"><span class="text-[10px] font-semibold text-amber-700">' + (slot === 1 ? 'Utama' : 'Foto ' + slot) + ' · Siap disimpan</span><button type="button" data-photo-clear="' + slot + '" class="text-red-600 text-[10px] font-semibold">Batal</button></div></div>';
     return photo
       ? '<div class="relative rounded-lg overflow-hidden border border-slate-200 bg-white"><img src="' + esc(driveImageUrl_(photo)) + '" alt="Foto aset ' + slot + '" class="w-full h-24 object-cover" /><div class="p-1.5 flex items-center justify-between gap-1"><span class="text-[10px] font-semibold">' + (slot === 1 ? 'Utama' : 'Foto ' + slot) + '</span><button type="button" data-photo-delete="' + esc(photo.id_foto) + '" class="text-red-600 text-[10px] font-semibold">Hapus</button></div></div>'
       : '<div class="h-24 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center text-[10px] text-slate-400">Slot ' + slot + ' kosong</div>';
   }).join('');
+}
+
+async function stageSelectedAssetPhotos_() {
+  const files = Array.from($('fAssetPhotos').files || []);
+  if (!files.length) return;
+  const startSlot = Number($('fPhotoSlot').value) || 1;
+  if (startSlot + files.length - 1 > 4) {
+    toast('Jumlah file melewati slot foto ke-4. Pilih slot awal yang lebih kecil.', 'error');
+    $('fAssetPhotos').value = '';
+    return;
+  }
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const slot = startSlot + i;
+      pendingAssetPhotos_[slot] = await compressAssetPhoto_(files[i]);
+    }
+    renderAssetPhotoManager_((assets.find(a => a.id === $('fOrigId').value) || {}).fotos || []);
+    toast('Pratinjau foto siap. Foto baru akan disimpan setelah klik Simpan Aset.', 'success');
+  } catch (err) {
+    toast('Foto tidak dapat diproses: ' + err.message, 'error');
+  } finally {
+    $('fAssetPhotos').value = '';
+  }
 }
 
 async function compressAssetPhoto_(file) {
@@ -2815,8 +2857,15 @@ function bindEvents() {
   });
   $('editForm').addEventListener('submit', saveAssetForm);
   $('btnCaptureGps').addEventListener('click', captureAssetGps_);
-  $('fAssetPhotos').addEventListener('change', uploadSelectedAssetPhotos_);
+  $('fAssetPhotos').addEventListener('change', stageSelectedAssetPhotos_);
   $('assetPhotoManager').addEventListener('click', e => {
+    const clear = e.target.closest('[data-photo-clear]');
+    if (clear) {
+      delete pendingAssetPhotos_[Number(clear.dataset.photoClear)];
+      const asset = assets.find(a => a.id === $('fOrigId').value);
+      renderAssetPhotoManager_(asset ? asset.fotos || [] : []);
+      return;
+    }
     const btn = e.target.closest('[data-photo-delete]');
     if (btn) deleteAssetPhotoFromForm_(btn.dataset.photoDelete);
   });
