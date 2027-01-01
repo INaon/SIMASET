@@ -1794,7 +1794,6 @@ async function saveAssetForm(e) {
         pendingAssetPhotos_ = {};
         const savedAsset = assets.find(x => String(x.id) === String(obj.id));
         if (savedAsset && Array.isArray(obj.fotos)) savedAsset.fotos = obj.fotos;
-        toast('Data aset dan foto berhasil disimpan.', 'success');
       } catch (photoErr) {
         toast('Data aset tersimpan, tetapi foto belum berhasil disimpan: ' + photoErr.message, 'error');
         renderAssetPhotoManager_((assets.find(x => x.id === obj.id) || {}).fotos || []);
