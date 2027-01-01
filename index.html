@@ -1968,28 +1968,48 @@ async function handlePdfUpload(file) {
 }
 
 function parseSipadesLines(lines) {
-  // Regex matching both full SIPADES codes (spaced or tight) and legacy 4-segment + 5-digit reg codes
-  const codeRe = /(?<![\d.])([2345]\s*\.\s*\d{2}\s*\.\s*\d{2}\s*\.\s*\d{2}\s*\.\s*\d{3}\s*\.?\s*\d{5}|[2345]\s*\.\s*\d{2}\s*\.\s*\d{2}\s*\.\s*\d{2}\s*\.\s*\d{5})(?!\d)/;
-  const ignoreLineRe = /^(printed by|halaman\s*:|provinsi|kab\.\/kota|kecamatan|desa\s*:|upb\s*:|no\.?\s*kode lokasi|buku inventaris|jumlah harga|mengetahui|sekretaris desa|petugas\s*\/|martinah|khairudin|1\s+2\s+3\s+4)/i;
+  // SIPADES KIB C can split the 14-digit classification and 5-digit register
+  // across separate text rows (e.g. "4.01.01.01.999." + "00001").
+  const codeRe = /(?<![\\d.])([2345]\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{3}\\s*\\.\\s*\\d{5}|[2345]\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{5})(?!\\d)/;
+  const codePrefixRe = /^([2345]\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{3}\\s*\\.)\\s*$/;
+  const registerOnlyRe = /^\\d{5}(?:\\s+.*)?$/;
+  const ignoreLineRe = /^(printed by|halaman\\s*:|provinsi|kab\\.\\/kota|kecamatan|desa\\s*:|upb\\s*:|no\\.?\\s*kode lokasi|buku inventaris|jumlah harga|mengetahui|sekretaris desa|petugas\\s*\\/|martinah|khairudin|1\\s+2\\s+3\\s+4)/i;
+
+  const normalized = lines.map(x => String(x || '').replace(/\\s+/g, ' ').trim()).filter(Boolean);
+  const joined = [];
+  for (let i = 0; i < normalized.length; i++) {
+    const line = normalized[i];
+    if (codePrefixRe.test(line)) {
+      const next = normalized[i + 1] || '';
+      if (registerOnlyRe.test(next)) {
+        normalized[i + 1] = line + ' ' + next;
+        continue;
+      }
+    }
+    joined.push(line);
+  }
 
   const chunks = [];
   let current = null;
-
-  for (const rawLine of lines) {
-    const line = rawLine.replace(/\s+/g, ' ').trim();
-    if (!line || ignoreLineRe.test(line)) continue;
+  let pendingName = '';
+  for (const line of joined) {
+    if (ignoreLineRe.test(line)) continue;
     const m = line.match(codeRe);
     if (m) {
       if (current) chunks.push(current);
       const rawCode = m[1];
       const idx = line.indexOf(rawCode);
-      const before = line.slice(0, idx).replace(/^\d+\s+/, '').trim();
+      let before = line.slice(0, idx).replace(/^\\d+\\s+/, '').trim();
       const after = line.slice(idx + rawCode.length).trim();
+      if (!before && pendingName) before = pendingName.replace(/^\\d+\\s+/, '').trim();
       current = { rawCode, nama: before, rest: after };
+      pendingName = '';
     } else if (current) {
-      // Append wrapped continuation line (stop if obvious signature/footer)
-      if (/^(jumlah|total|periode tanggal|nomor\s+identitas|kode barang)/i.test(line)) continue;
+      if (/^(jumlah|total|periode tanggal|nomor\\s+identitas|kode barang)/i.test(line)) continue;
       current.rest += ' ' + line;
+    } else if (/^\\d+\\s+\\D/.test(line) && !/^(19|20)\\d{2}/.test(line)) {
+      // Item names are sometimes emitted on a separate visual row above the code.
+      pendingName = line;
     }
   }
   if (current) chunks.push(current);
@@ -1997,157 +2017,52 @@ function parseSipadesLines(lines) {
   const seen = new Map();
   for (const c of chunks) {
     let kode = normalizeKode(c.rawCode);
-    // Ensure dot before last 5 digits if missing
-    if (!/\.\d{5}$/.test(kode) && /\d{8}$/.test(kode)) {
-      kode = kode.replace(/(\d{3})(\d{5})$/, '$1.$2');
+    if (!/\\.\\d{5}$/.test(kode) && /\\d{8}$/.test(kode)) {
+      kode = kode.replace(/(\\d{3})(\\d{5})$/, '$1.$2');
     }
     const kib = kibFromKode(kode);
     const full = `${c.nama} ${c.rest}`.trim();
-
-    // Year extraction
-    const yrMatches = c.rest.match(/\b(19[6-9]\d|20[0-3]\d)\b/g);
+    const yrMatches = c.rest.match(/\\b(19[6-9]\\d|20[0-3]\\d)\\b/g);
     const tahun = yrMatches ? Number(yrMatches[0]) : 2025;
 
-    // Price extraction: prefer Indonesian decimal format xxx.xxx,00
-    const priceDec = c.rest.match(/\b(\d{1,3}(?:\.\d{3})+,\d{2})\b/);
-    const pricePlain = c.rest.match(/\b(\d{1,3}(?:\.\d{3}){1,4})\b/g);
+    const priceDec = c.rest.match(/\\b(\\d{1,3}(?:\\.\\d{3})+,\\d{2})\\b/);
+    const pricePlain = c.rest.match(/\\b(\\d{1,3}(?:\\.\\d{3}){1,4})\\b/g);
     let harga = 0;
-    if (priceDec) {
-      harga = parseIndoPrice(priceDec[1]);
-    } else if (pricePlain) {
+    if (priceDec) harga = parseIndoPrice(priceDec[1]);
+    else if (pricePlain) {
       const nums = pricePlain.map(parseIndoPrice).filter(n => n >= 1000 && n < 1e12);
       if (nums.length) harga = nums[nums.length - 1];
     }
 
-    // Origin
     let asal = 'APBDesa';
-    if (/perolehan\s+lain/i.test(full) || /\bhibah\b/i.test(full) || /\bcsr\b/i.test(full)) asal = 'Perolehan Lain Yang Sah';
-    else if (/kekayaan\s+asli/i.test(full)) asal = 'Kekayaan Asli Desa';
+    if (/perolehan\\s+lain/i.test(full) || /\\bhibah\\b/i.test(full) || /\\bcsr\\b/i.test(full)) asal = 'Perolehan Lain Yang Sah';
+    else if (/kekayaan\\s+asli/i.test(full)) asal = 'Kekayaan Asli Desa';
 
-    // Condition
     let kondisi = 'Baik';
-    if (/\bhilang\b/i.test(full)) kondisi = 'Hilang';
-    else if (/\bRB\b/.test(full) || /rusak\s+berat/i.test(full)) kondisi = 'Rusak Berat';
-    else if (/\bRR\b/.test(full) || /rusak\s+ringan/i.test(full)) kondisi = 'Rusak Ringan';
+    if (/\\bhilang\\b/i.test(full)) kondisi = 'Hilang';
+    else if (/\\bRB\\b/.test(full) || /rusak\\s+berat/i.test(full)) kondisi = 'Rusak Berat';
+    else if (/\\bRR\\b/.test(full) || /rusak\\s+ringan/i.test(full)) kondisi = 'Rusak Ringan';
 
-    // Plate number
-    const platM = full.match(/\b(DA\s+\d{3,4}\s+[A-Z]{2,3})\b/);
-    const polisi = platM ? platM[1].replace(/\s+/g, ' ') : '';
-
-    // Clean nama
-    let nama = c.nama.replace(/\s+(B|RR|RB)\s*$/, '').trim();
+    const platM = full.match(/\\b(DA\\s+\\d{3,4}\\s+[A-Z]{2,3})\\b/);
+    const polisi = platM ? platM[1].replace(/\\s+/g, ' ') : '';
+    let nama = c.nama.replace(/\\s+(B|RR|RB)\\s*$/, '').trim();
     if (!nama) {
       const fallback = c.rest.split(/APBDesa|Perolehan/i)[0].trim();
       nama = fallback.slice(0, 60) || 'Aset Tanpa Nama';
     }
-
-    // Clean keterangan
-    let ket = c.rest
-      .replace(/(\d{1,3}(?:\.\d{3})+,\d{2})/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 140);
+    const ket = c.rest.replace(/(\\d{1,3}(?:\\.\\d{3})+,\\d{2})/g, '').replace(/\\s+/g, ' ').trim().slice(0, 140);
 
     const item = {
-      id: kode,
-      kib,
-      kategori: KIB_CATEGORIES[kib] || 'Lainnya',
-      kode,
-      reg: kode.split('.').pop(),
-      nama,
-      merk: '-',
-      ukuran: '-',
-      bahan: '-',
-      tahun,
-      asal,
-      harga,
-      kondisi,
+      id: kode, kib, kategori: KIB_CATEGORIES[kib] || 'Lainnya', kode,
+      reg: kode.split('.').pop(), nama, merk: '-', ukuran: '-', bahan: '-',
+      tahun, asal, harga, kondisi,
       lokasi: kib === 'KIB A' || kib === 'KIB C' || kib === 'KIB D' ? settings.desa : 'Kantor Desa Sumber Jaya',
       pj: kib === 'KIB B' ? 'Kantor Desa / Inventaris Umum' : `Pemerintah ${settings.desa}`,
-      polisi, bpkb: '', rangka: '', mesin: '',
-      ket
+      polisi, bpkb: '', rangka: '', mesin: '', ket
     };
     seen.set(kode, item);
   }
   return [...seen.values()];
-}
-
-// ==================== EXCEL / CSV / JSON IMPORT ====================
-async function handleSpreadsheetOrJsonUpload(file) {
-  const name = file.name.toLowerCase();
-  if (name.endsWith('.json')) {
-    try {
-      const txt = await file.text();
-      const parsed = JSON.parse(txt);
-      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.assets) ? parsed.assets : []);
-      if (!list.length) throw new Error('Format JSON tidak memuat array aset.');
-      showImportPreview(list.map(x => ({ ...x, id: x.id || x.kode, kode: x.kode || x.id })), file.name);
-    } catch (err) {
-      toast('Gagal membaca JSON: ' + err.message, 'error');
-    }
-    return;
-  }
-
-  if (!window.XLSX) {
-    toast('Library Excel (SheetJS) belum termuat. Periksa koneksi internet.', 'error');
-    return;
-  }
-  try {
-    const buf = await file.arrayBuffer();
-    const wb = XLSX.read(buf, { type: 'array' });
-    const sheet = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-    if (!rows.length) { toast('Sheet kosong atau tidak terbaca.', 'error'); return; }
-
-    const mapped = [];
-    rows.forEach((r, idx) => {
-      const keys = Object.keys(r);
-      const getVal = (...pats) => {
-        for (const p of pats) {
-          const k = keys.find(kk => kk.toLowerCase().replace(/[^a-z0-9]/g, '').includes(p));
-          if (k && r[k] !== '') return String(r[k]).trim();
-        }
-        return '';
-      };
-      let kode = getVal('kodebarang', 'kode');
-      const nama = getVal('namabarang', 'jenisbarang', 'nama');
-      if (!kode && !nama) return;
-      if (!kode) kode = `IMP.${new Date().getFullYear()}.${String(idx + 1).padStart(5, '0')}`;
-      kode = normalizeKode(kode);
-      const reg = getVal('reg', 'register');
-      if (reg && !kode.endsWith(reg)) kode = `${kode}.${String(reg).padStart(5, '0')}`;
-      const kibRaw = getVal('kib', 'golongan').toUpperCase();
-      const kib = ['KIB A', 'KIB B', 'KIB C', 'KIB D'].includes(kibRaw) ? kibRaw : kibFromKode(kode);
-      const hargaStr = getVal('harga', 'nilaiperolehan', 'nilai');
-      mapped.push({
-        id: kode,
-        kib,
-        kategori: KIB_CATEGORIES[kib] || 'Lainnya',
-        kode,
-        reg: kode.split('.').pop(),
-        nama: nama || 'Aset Impor',
-        merk: getVal('merk', 'tipe', 'type') || '-',
-        ukuran: getVal('ukuran', 'luas', 'cc') || '-',
-        bahan: getVal('bahan') || '-',
-        tahun: Number(getVal('tahun', 'peroleh')) || 2025,
-        asal: getVal('asal', 'sumber') || 'APBDesa',
-        harga: parseIndoPrice(hargaStr),
-        kondisi: getVal('kondisi') || 'Baik',
-        lokasi: getVal('lokasi', 'alamat') || '-',
-        pj: getVal('penanggungjawab', 'pengguna', 'pj') || 'Kantor Desa / Inventaris Umum',
-        polisi: getVal('polisi', 'plat'),
-        bpkb: getVal('bpkb'),
-        rangka: getVal('rangka'),
-        mesin: getVal('mesin'),
-        ket: getVal('keterangan', 'ket')
-      });
-    });
-
-    if (!mapped.length) { toast('Tidak ditemukan baris aset valid pada file Excel/CSV.', 'error'); return; }
-    showImportPreview(mapped, file.name);
-  } catch (err) {
-    toast('Gagal membaca file Excel/CSV: ' + err.message, 'error');
-  }
 }
 
 function showImportPreview(items, sourceName) {
