@@ -2344,7 +2344,7 @@ function bindEvents() {
     if (e.target === $('adminLoginModal')) closeAdminLogin_();
   });
   $('adminLoginForm').addEventListener('submit', submitAdminLogin_);
-  $('btnAdminLogout').addEventListener('click', logoutAdmin_);
+  $('btnAdminLogout').addEventListener('click', logoutAdmin);
 
   // Navigation
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -2644,20 +2644,21 @@ async function submitAdminLogin_(e) {
     $('adminLoginError').classList.remove('hidden');
   }
 }
-async function logoutAdmin() {
+function logoutAdmin() {
   const token = adminToken;
   if (!token) return;
-  try {
-    await apiPost({ action: 'logoutAdmin', token });
-  } catch (err) {
-    // Token lokal tetap dihapus meskipun jaringan sedang bermasalah.
-  }
+
+  // Keluar secara instan di antarmuka; pencabutan token server berjalan di belakang.
   adminToken = '';
   adminUsername = '';
   setAdminUi_(false);
   toast('Anda telah keluar dari akun Admin.', 'info');
-}
 
+  // Tidak menunggu jaringan agar pengguna langsung kembali ke Mode Pengunjung.
+  apiPost({ action: 'logoutAdmin', token }).catch(() => {
+    // Sesi lokal sudah ditutup. Token server akan kedaluwarsa sesuai kebijakan backend.
+  });
+}
 async function init() {
   setAdminUi_(false);
   loadState();
