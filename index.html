@@ -1324,8 +1324,11 @@ async function apiPost(payload) {
     throw new Error(postResult.error || 'Backend menolak permintaan penyimpanan.');
   }
 
-  console.info('[SIMASET POST] Memverifikasi data dengan membaca ulang Google Sheets:', payload.action);
-  return await verifyApiPost(payload);
+  // doPost hanya menulis hasil ke postResult setelah fungsi backend selesai.
+  // Karena itu respons sukses ini sudah menjadi konfirmasi penulisan;
+  // tidak perlu membaca ulang seluruh 302 aset untuk setiap perubahan.
+  console.info('[SIMASET POST] Penyimpanan dikonfirmasi backend:', payload.action);
+  return postResult;
 }
 
 async function loadRemoteDatabase() {
