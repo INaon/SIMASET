@@ -1820,26 +1820,32 @@ function renderKibReport_() {
   const total = rows.reduce((sum,a) => sum + (Number(a.harga) || 0),0);
   const identity = [
     ['Provinsi','63. KALIMANTAN SELATAN'],
-    ['Kab./Kota','63.1. KABUPATEN TANAH LAUT'],
-    ['Kecamatan','63.1.7. KECAMATAN KINTAP'],
-    ['Desa','63.1.7.2010. SUMBER JAYA'],
+    ['Kab./Kota','63.01. KABUPATEN TANAH LAUT'],
+    ['Kecamatan','63.01.07. KECAMATAN KINTAP'],
+    ['Desa','63.01.07.2010. SUMBER JAYA']
     ['UPB','PEMERINTAH DESA SUMBER JAYA'],
     ['No. Kode Lokasi',(settings.kodeLokasi || '63.1.7.2010.') + (String(settings.kodeLokasi || '').endsWith('.') ? '' : '.')]
   ].map(x => '<div><strong style="display:inline-block;width:27mm">' + x[0] + '</strong> : ' + esc(x[1]) + '</div>').join('');
   const val = v => kibCell_(v);
-  let headers = [], rowCells = [];
+  const regValue = v => { const raw = String(v ?? '').trim(); if (!raw || raw === '-') return '-'; const digits = raw.replace(/\\D/g, ''); return digits ? digits.padStart(5, '0') : raw; };
+  let headers = [], rowCells = [], widths = [], centerCols = [];
   if (type === 'KIB A') {
     headers = ['NO','JENIS BARANG / NAMA BARANG','KODE BARANG','REG','LUAS (M²)','TAHUN PEROLEH','TAHUN BUKU','ALAMAT','HAK','SERTIFIKAT','ASAL-USUL BARANG','HARGA (Rp)','KETERANGAN'];
-    rowCells = a => [a.nama,kibCode_(a),a.reg,a.ukuran,a.tahun,a.tahun,a.lokasi,'-','-',a.asal,a.harga ? fmtRp(a.harga) : '-',a.ket];
+    rowCells = a => [a.nama,kibCode_(a),regValue(a.reg),a.ukuran,a.tahun,a.tahun,a.lokasi,'-','-',a.asal,a.harga ? fmtRp(a.harga) : '-',a.ket];
+    widths = [3,12,10,5,8,8,8,8,5,7,8,8,10]; centerCols = [0,2,3,4,5,6,8,9];
   } else if (type === 'KIB B') {
     headers = ['NO','JENIS BARANG / NAMA BARANG','KODE BARANG','REG','MERK / TYPE','UKURAN / CC','BAHAN','TAHUN PEROLEH','TAHUN BUKU','PABRIK','RANGKA','MESIN','POLISI','BPKB','ASAL-USUL BARANG','HARGA (Rp)','KETERANGAN'];
-    rowCells = a => [a.nama,kibCode_(a),a.reg,a.merk,a.ukuran,a.bahan,a.tahun,a.tahun,'-',a.rangka,a.mesin,a.polisi,a.bpkb,a.asal,a.harga ? fmtRp(a.harga) : '-',a.ket];
+    rowCells = a => [a.nama,kibCode_(a),regValue(a.reg),a.merk,a.ukuran,a.bahan,a.tahun,a.tahun,'-',a.rangka,a.mesin,a.polisi,a.bpkb,a.asal,a.harga ? fmtRp(a.harga) : '-',a.ket];
+    widths = [3,11,10,5,7,6,6,6,6,6,6,6,6,6,8,7,5]; centerCols = [0,2,3,5,6,7,8,9,10,11,12];
   } else if (type === 'KIB C') {
     headers = ['NO','JENIS BARANG / NAMA BARANG','NOMOR KODE BARANG / REG','KONDISI BANGUNAN','BERTINGKAT / TIDAK','BETON / TIDAK','LUAS (M²)','TAHUN PEROLEH','TAHUN BUKU','DOKUMEN GEDUNG','ALAMAT','STATUS TANAH','NOMOR KODE TANAH','ASAL-USUL BARANG','HARGA (Rp)'];
-    rowCells = a => [a.nama,kibCode_(a),a.kondisi,'-','-','-','-',a.tahun,a.tahun,'-','-','-','-',a.asal,a.harga ? fmtRp(a.harga) : '-'];
+    rowCells = a => [a.nama,kibCode_(a),regValue(a.reg),a.kondisi,'-','-','-','-',a.tahun,a.tahun,'-','-','-','-',a.asal,a.harga ? fmtRp(a.harga) : '-'];
+    headers = ['NO','JENIS BARANG / NAMA BARANG','KODE BARANG','REG','KONDISI BANGUNAN','BERTINGKAT / TIDAK','BETON / TIDAK','LUAS (M²)','TAHUN PEROLEH','TAHUN BUKU','DOKUMEN GEDUNG','ALAMAT','STATUS TANAH','NOMOR KODE TANAH','ASAL-USUL BARANG','HARGA (Rp)'];
+    widths = [3,12,10,5,7,6,6,6,6,6,7,7,6,7,7,7]; centerCols = [0,2,3,4,5,6,7,8,9,10,12,13];
   } else {
     headers = ['NO','JENIS BARANG / NAMA BARANG','KODE BARANG','REG','KONSTRUKSI','PANJANG (M)','LEBAR (M)','LUAS (M²)','TAHUN PEROLEH','TAHUN BUKU','DOKUMEN TGL','NOMOR','ALAMAT','STATUS TANAH','KODE TANAH','ASAL-USUL BARANG','HARGA (Rp)','KONDISI','KETERANGAN'];
-    rowCells = a => [a.nama,kibCode_(a),a.reg,'-','-','-','-',a.tahun,a.tahun,'-','-',a.lokasi,'-','-',a.asal,a.harga ? fmtRp(a.harga) : '-',a.kondisi,a.ket];
+    rowCells = a => [a.nama,kibCode_(a),regValue(a.reg),'-','-','-','-',a.tahun,a.tahun,'-','-',a.lokasi,'-','-',a.asal,a.harga ? fmtRp(a.harga) : '-',a.kondisi,a.ket];
+    widths = [3,10,8,5,6,5,5,6,6,6,5,5,7,5,6,7,7,5,5]; centerCols = [0,2,3,4,5,6,7,8,9,10,11,13,14,17];
   }
   const body = rows.map((a,i) => '<tr><td style="text-align:center">' + (i+1) + '</td>' + rowCells(a).map((v,j) => '<td' + (centerCols.includes(j + 1) ? ' style="text-align:center;vertical-align:middle"' : '') + '>' + val(v) + '</td>').join('') + '</tr>').join('');
   const colCount = headers.length;
