@@ -291,7 +291,7 @@
 
     /* Kartu identitas aset untuk cetak massal */
     #bulkCardPrintArea { display: none; }
-    .identity-print-card { width: 190mm; height: 125mm; border: 0.35mm solid #cbd5e1; border-radius: 5mm; overflow: hidden; background: #fff; color: #0f172a; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; }
+    .identity-print-card { width: 190mm; height: 132mm; border: 0.35mm solid #cbd5e1; border-radius: 5mm; overflow: hidden; background: #fff; color: #0f172a; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; }
     .identity-print-header { background: #0f172a; color: #fff; padding: 5mm 6mm 4mm; }
     .identity-print-header small { display:block; color:#34d399; font-size:9pt; font-weight:800; letter-spacing:1.5px; }
     .identity-print-header h2 { font-size:17pt; line-height:1.2; font-weight:800; margin-top:1.5mm; }
@@ -304,7 +304,7 @@
     .identity-row { display:grid; grid-template-columns:43mm 1fr; gap:3mm; padding:1.55mm 0; border-bottom:0.2mm solid #e2e8f0; font-size:9pt; line-height:1.25; }
     .identity-row span { color:#64748b; }
     .identity-row strong { font-weight:600; overflow-wrap:anywhere; }
-    .identity-print-footer { border-top:0.2mm solid #e2e8f0; padding:2.5mm 6mm; font-size:8pt; color:#64748b; }
+    .identity-print-footer { flex:none; border-top:0.2mm solid #e2e8f0; padding:2.5mm 6mm; font-size:8pt; line-height:1.2; color:#64748b; text-align:center; }
     @media print {
       @page { size: A4 portrait; margin: 8mm; }
       body.printing-identity-cards > * { display: none !important; }
@@ -1762,7 +1762,7 @@ function printSelectedIdentityCards() {
         <div class="identity-print-qr"><div class="identity-qr-box"></div><small>${esc(a.kode || '')}</small></div>
         <div class="identity-print-fields">${rows}</div>
       </section>
-      <footer class="identity-print-footer">Pemdes ${esc(desa)} · ${esc(wilayah)}</footer>`;
+      <footer class="identity-print-footer">Pemdes Sumber Jaya Kec. Kintap Kab. Tanah Laut</footer>`;
     frag.appendChild(card);
   });
   area.appendChild(frag);
