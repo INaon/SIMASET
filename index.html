@@ -1693,7 +1693,8 @@ function openDetail(id) {
     ['Asal-Usul', a.asal || '-'],
     ['Nilai Perolehan', fmtRp(a.harga)],
     ['Kondisi', kondisiBadge(a.kondisi)],
-    ['Lokasi / Alamat', a.lokasi || '-'],
+    ['Lokasi', a.latitude !== '' && a.latitude != null && a.longitude !== '' && a.longitude != null ? Number(a.latitude).toFixed(7) + ', ' + Number(a.longitude).toFixed(7) : '-'],
+    ['Alamat', a.lokasi || '-'],
     ['Pengguna / PJ', a.pj || '-'],
   ];
   if (a.polisi) rows.push(['No. Polisi', a.polisi]);
@@ -1751,7 +1752,8 @@ function printDetailIdentityCard_() {
     ['Asal-Usul', a.asal || '-'],
     ['Nilai Perolehan', fmtRp(a.harga)],
     ['Kondisi', a.kondisi || 'Baik'],
-    ['Lokasi / Alamat', a.lokasi || '-'],
+    ['Lokasi', a.latitude !== '' && a.latitude != null && a.longitude !== '' && a.longitude != null ? Number(a.latitude).toFixed(7) + ', ' + Number(a.longitude).toFixed(7) : '-'],
+    ['Alamat', a.lokasi || '-'],
     ['Pengguna / PJ', a.pj || '-']
   ];
   if (a.polisi) rows.push(['No. Polisi', a.polisi]);
@@ -1799,7 +1801,8 @@ function printSelectedIdentityCards() {
       ['Asal-Usul', a.asal || '-'],
       ['Nilai Perolehan', fmtRp(a.harga)],
       ['Kondisi', a.kondisi || 'Baik'],
-      ['Lokasi / Alamat', a.lokasi || '-'],
+      ['Lokasi', a.latitude !== '' && a.latitude != null && a.longitude !== '' && a.longitude != null ? Number(a.latitude).toFixed(7) + ', ' + Number(a.longitude).toFixed(7) : '-'],
+    ['Alamat', a.lokasi || '-'],
       ['Pengguna / PJ', a.pj || '-']
     ];
     if (a.polisi) rows.push(['No. Polisi', a.polisi]);
