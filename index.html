@@ -352,8 +352,11 @@
       body.printing-kib #tab-report > .no-print { display:none !important; }
       body.printing-kib #inventoryReportPreview, body.printing-kib #inventoryReportPreview + * { display:none !important; }
       body.printing-kib #kibReportPreview { display:block !important; border:0 !important; box-shadow:none !important; padding:0 !important; overflow:visible !important; }
-      body.printing-kib .kib-document { width:100% !important; min-width:0 !important; padding:0 !important; }
-      body.printing-kib .kib-table { font-size:5.8pt !important; }
+      body.printing-kib .app-shell, body.printing-kib .app-main, body.printing-kib #tab-report, body.printing-kib #reportDetailView { width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; overflow:visible !important; }
+      body.printing-kib #kibReportCount { display:none !important; }
+      body.printing-kib .kib-document { box-sizing:border-box !important; width:100% !important; min-width:0 !important; max-width:100% !important; margin:0 !important; padding:0 !important; overflow:visible !important; }
+      body.printing-kib .kib-table { box-sizing:border-box !important; width:100% !important; max-width:100% !important; font-size:5.6pt !important; }
+      body.printing-kib .kib-table th, body.printing-kib .kib-table td { box-sizing:border-box !important; }
       body.printing-kib .kib-table thead { display:table-header-group; }
       body.printing-kib .kib-table tr { break-inside:avoid; page-break-inside:avoid; }
       body.printing-inventory > * { display:none !important; }
@@ -976,7 +979,7 @@
           </div>
         </div>
       </div>
-      <div id="kibReportCount" class="hidden"></div>
+      <div id="kibReportCount" class="hidden no-print"></div>
       <div id="kibReportPreview" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto p-3 sm:p-5"></div>
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="no-print px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
