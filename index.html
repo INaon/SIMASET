@@ -320,6 +320,8 @@
       body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
       .no-print { display: none !important; }
       main { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      body.printing-detail-card > * { display: none !important; }
+      body.printing-detail-card > #printCardModal { display: block !important; }
       #printCardModal.print-active {
         position: static !important;
         inset: auto !important;
@@ -1673,7 +1675,7 @@ function openDetail(id) {
 
   const rows = [
     ['Golongan', `${a.kib} — ${a.kategori || KIB_CATEGORIES[a.kib] || ''}`],
-    ['Kode / Register', `${a.kode} (Reg. ${a.reg || a.kode.split('.').pop()})`],
+    ['Kode / Register', `${a.kode}(Reg.${String(a.reg || a.kode.split('.').pop()).padStart(5, '0')})`],
     ['Merk / Tipe / Konstr.', a.merk || '-'],
     ['Ukuran / Luas / CC', a.ukuran || '-'],
     ['Bahan', a.bahan || '-'],
@@ -1731,7 +1733,7 @@ function printSelectedIdentityCards() {
   const fieldsFor = a => {
     const rows = [
       ['Golongan', `${a.kib} — ${a.kategori || KIB_CATEGORIES[a.kib] || ''}`],
-      ['Kode / Register', `${a.kode} (Reg. ${a.reg || a.kode.split('.').pop()})`],
+      ['Kode / Register', `${a.kode}(Reg.${String(a.reg || a.kode.split('.').pop()).padStart(5, '0')})`],
       ['Merk / Tipe / Konstr.', a.merk || '-'],
       ['Ukuran / Luas / CC', a.ukuran || '-'],
       ['Bahan', a.bahan || '-'],
@@ -3014,12 +3016,13 @@ function bindEvents() {
     if (currentDetailId) openEdit(currentDetailId);
   });
   $('btnDetailPrint').addEventListener('click', () => {
+    document.body.classList.add('printing-detail-card');
     $('printCardModal').classList.add('print-active');
     window.print();
   });
   window.addEventListener('afterprint', () => {
     $('printCardModal').classList.remove('print-active');
-    document.body.classList.remove('printing-identity-cards');
+    document.body.classList.remove('printing-detail-card', 'printing-identity-cards');
   });
 
   // Edit modal
