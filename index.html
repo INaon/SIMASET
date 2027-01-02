@@ -1822,9 +1822,9 @@ function renderKibReport_() {
     ['Provinsi','63. KALIMANTAN SELATAN'],
     ['Kab./Kota','63.01. KABUPATEN TANAH LAUT'],
     ['Kecamatan','63.01.07. KECAMATAN KINTAP'],
-    ['Desa','63.01.07.2010. SUMBER JAYA']
+    ['Desa','63.01.07.2010. SUMBER JAYA'],
     ['UPB','PEMERINTAH DESA SUMBER JAYA'],
-    ['No. Kode Lokasi',(settings.kodeLokasi || '63.1.7.2010.') + (String(settings.kodeLokasi || '').endsWith('.') ? '' : '.')]
+    ['No. Kode Lokasi',(settings.kodeLokasi || '63.01.07.2010.') + (String(settings.kodeLokasi || '').endsWith('.') ? '' : '.')]
   ].map(x => '<div><strong style="display:inline-block;width:27mm">' + x[0] + '</strong> : ' + esc(x[1]) + '</div>').join('');
   const val = v => kibCell_(v);
   const regValue = v => { const raw = String(v ?? '').trim(); if (!raw || raw === '-') return '-'; const digits = raw.replace(/\\D/g, ''); return digits ? digits.padStart(5, '0') : raw; };
