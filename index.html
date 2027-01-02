@@ -1877,9 +1877,34 @@ async function saveAssetForm(e) {
         const savedAsset = assets.find(x => String(x.id) === String(obj.id));
         if (savedAsset && Array.isArray(obj.fotos)) savedAsset.fotos = obj.fotos;
       } catch (photoErr) {
-        toast('Data aset tersimpan, tetapi foto belum berhasil disimpan: ' + photoErr.message, 'error');
-        renderAssetPhotoManager_((assets.find(x => x.id === obj.id) || {}).fotos || []);
-        return;
+        // Konfirmasi POST bisa terlambat meskipun foto sudah tercatat di Google Sheets.
+        let recoveredPhotos = null;
+        try {
+          const latest = await apiGet('listAssets');
+          const savedAsset = Array.isArray(latest.data)
+            ? latest.data.find(x => String(x.id) === String(obj.id))
+            : null;
+          const slotSaved = savedAsset && Array.isArray(savedAsset.fotos)
+            ? savedAsset.fotos.some(p => Number(p.urutan) === Number(photoSlots[photoSlots.length - 1]))
+            : false;
+
+          if (latest.ok && slotSaved) {
+            recoveredPhotos = savedAsset.fotos;
+            obj.fotos = recoveredPhotos;
+            const localAsset = assets.find(x => String(x.id) === String(obj.id));
+            if (localAsset) localAsset.fotos = recoveredPhotos;
+            pendingAssetPhotos_ = {};
+            toast('Foto sudah tersimpan. Konfirmasi server sempat terlambat.', 'success');
+          }
+        } catch (verifyErr) {
+          console.warn('[SIMASET] Pemeriksaan ulang foto gagal:', verifyErr);
+        }
+
+        if (!recoveredPhotos) {
+          toast('Data aset tersimpan, tetapi foto belum dapat dikonfirmasi: ' + photoErr.message, 'error');
+          renderAssetPhotoManager_((assets.find(x => x.id === obj.id) || {}).fotos || []);
+          return;
+        }
       }
     }
     populateYearFilter();
