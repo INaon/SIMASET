@@ -333,7 +333,9 @@
     .kib-document .kib-identity { margin:7mm 0 4mm; font-size:7pt; line-height:1.55; }
     .kib-document .kib-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:6.5pt; }
     .kib-document .kib-table th,.kib-document .kib-table td { border:0.25mm solid #111; padding:1.2mm 0.8mm; vertical-align:middle; overflow-wrap:anywhere; }
-    .kib-document .kib-table th { text-align:center; font-weight:700; }
+    .kib-document .kib-table th { text-align:center; font-weight:700; vertical-align:middle; }
+    .kib-document .kib-table td { text-align:left; }
+    .kib-document .kib-table td[style*="text-align:center"] { text-align:center !important; }
     .kib-document .kib-table td { height:8mm; }
     .kib-document .kib-total td { font-weight:700; }
     .kib-document .kib-signatures { display:flex; justify-content:space-between; margin-top:12mm; text-align:center; font-size:8pt; line-height:1.4; break-inside:avoid; }
@@ -1839,8 +1841,10 @@ function renderKibReport_() {
     headers = ['NO','JENIS BARANG / NAMA BARANG','KODE BARANG','REG','KONSTRUKSI','PANJANG (M)','LEBAR (M)','LUAS (M²)','TAHUN PEROLEH','TAHUN BUKU','DOKUMEN TGL','NOMOR','ALAMAT','STATUS TANAH','KODE TANAH','ASAL-USUL BARANG','HARGA (Rp)','KONDISI','KETERANGAN'];
     rowCells = a => [a.nama,kibCode_(a),a.reg,'-','-','-','-',a.tahun,a.tahun,'-','-',a.lokasi,'-','-',a.asal,a.harga ? fmtRp(a.harga) : '-',a.kondisi,a.ket];
   }
-  const body = rows.map((a,i) => '<tr><td style="text-align:center">' + (i+1) + '</td>' + rowCells(a).map(v => '<td>' + val(v) + '</td>').join('') + '</tr>').join('');
+  const body = rows.map((a,i) => '<tr><td style="text-align:center">' + (i+1) + '</td>' + rowCells(a).map((v,j) => '<td' + (centerCols.includes(j + 1) ? ' style="text-align:center;vertical-align:middle"' : '') + '>' + val(v) + '</td>').join('') + '</tr>').join('');
   const colCount = headers.length;
+  const widthTotal = widths.reduce((sum, value) => sum + value, 0);
+  const colGroup = '<colgroup>' + widths.map(w => '<col style="width:' + (w / widthTotal * 100).toFixed(2) + '%">').join('') + '</colgroup>';
   const headerHtml = '<thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr><tr>' + headers.map((_,i) => '<th>(' + (i+1) + ')</th>').join('') + '</tr></thead>';
   const date = '06 Januari ' + (new Date().getFullYear());
   const html = '<div class="kib-document"><div class="kib-title">BUKU INVENTARIS ASET DESA<br>' + names[type] + '</div><div class="kib-period">Periode Tanggal, 31 Desember ' + (new Date().getFullYear()) + '</div><div class="kib-identity">' + identity + '</div><table class="kib-table">' + headerHtml + '<tbody>' + (body || '<tr><td colspan="' + colCount + '" style="text-align:center">Tidak ada data aset.</td></tr>') + '<tr class="kib-total"><td colspan="' + Math.max(1,colCount-2) + '" style="text-align:right">JUMLAH HARGA</td><td colspan="2" style="text-align:right;white-space:nowrap">' + fmtRp(total) + '</td></tr></tbody></table><div class="kib-signatures"><div style="width:48%">MENGETAHUI<br>SEKRETARIS DESA<br><span style="font-size:7pt">Selaku Pembantu Pengelola Barang Milik Desa</span><div class="kib-sign-space"></div><strong><u>KHAIRUDIN</u></strong></div><div style="width:48%">' + date + '<br>PETUGAS / PENGURUS BARANG MILIK DESA<div class="kib-sign-space"></div><strong><u>MARTINAH</u></strong></div></div><div class="kib-footer"><span>Printed By SIMASET - Laporan Buku Inventaris Aset Desa ' + names[type] + '</span><span>Halaman : 1</span></div></div>';
