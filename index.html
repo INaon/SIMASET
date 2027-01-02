@@ -938,15 +938,15 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="kibReportType" aria-label="Pilih jenis laporan" class="min-w-[210px] border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-              <label id="kibReportYearWrap" class="hidden text-xs font-semibold text-slate-600">Tahun Laporan
-                <input id="kibReportYear" type="number" min="2000" max="2100" step="1" class="mt-1 w-28 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
-              </label>
               <option value="inventory">Buku Inventaris Aset Desa</option>
               <option value="KIB A">Tanah (KIB A)</option>
               <option value="KIB B">Peralatan dan Mesin (KIB B)</option>
               <option value="KIB C">Gedung dan Bangunan (KIB C)</option>
               <option value="KIB D">Jalan, Irigasi dan Jaringan (KIB D)</option>
             </select>
+            <label id="kibReportYearWrap" class="hidden text-xs font-semibold text-slate-600">Tahun Laporan
+              <input id="kibReportYear" type="number" min="2000" max="2100" step="1" class="mt-1 w-28 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
+            </label>
             <div id="inventoryReportActions" class="flex flex-wrap gap-2">
               <button id="btnPreviewInventory" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-700">Perbarui Pratinjau</button>
               <button id="btnPrintInventory" class="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-600">Cetak / Simpan PDF</button>
