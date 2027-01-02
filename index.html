@@ -931,7 +931,7 @@
         <div id="inventoryReportIntro" class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
             <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Laporan Aset Desa</div>
-            <h2 class="text-xl font-extrabold text-slate-900 mt-1">Buku Inventaris Aset Desa</h2>
+            <h2 id="reportMainTitle" class="text-xl font-extrabold text-slate-900 mt-1">Buku Inventaris Aset Desa</h2>
             <p class="text-sm text-slate-500 mt-1">Format inventaris 10 kolom. Data diambil langsung dari daftar aset SIMASET.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -1757,7 +1757,9 @@ function openReportDetail_(kind) {
   $('reportHome').classList.add('hidden');
   $('reportDetailView').classList.remove('hidden');
   $('reportDetailLabel').textContent = labels[kind] || 'Laporan';
-  $('inventoryReportIntro').classList.toggle('hidden', kind !== 'inventory' && kind !== 'kib');
+  $('inventoryReportIntro').classList.remove('hidden');
+  $('reportMainTitle').textContent = 'Laporan Aset Desa';
+  $('reportMainTitle').textContent = labels[kind] || 'Laporan Aset Desa';
   $('inventoryFilters').classList.toggle('hidden', kind !== 'inventory');
   $('inventoryReportActions').classList.toggle('hidden', kind !== 'inventory');
   $('kibReportType').value = kind === 'kib' ? 'KIB A' : 'inventory';
@@ -1798,7 +1800,8 @@ function renderKibReport_() {
   const type = $('kibReportType').value;
   const names = { 'KIB A':'TANAH (KIB A)', 'KIB B':'PERALATAN DAN MESIN (KIB B)', 'KIB C':'GEDUNG DAN BANGUNAN (KIB C)', 'KIB D':'JALAN, IRIGASI DAN JARINGAN (KIB D)' };
   const isInventory = type === 'inventory';
-  $('inventoryReportIntro').classList.toggle('hidden', !isInventory);
+  $('inventoryReportIntro').classList.remove('hidden');
+  $('reportMainTitle').textContent = isInventory ? 'Buku Inventaris Aset Desa' : 'Laporan KIB';
   $('inventoryFilters').classList.toggle('hidden', !isInventory);
   $('inventoryReportActions').classList.toggle('hidden', !isInventory);
   $('kibReportActions').classList.toggle('hidden', isInventory);
