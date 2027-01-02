@@ -1621,13 +1621,7 @@ function renderInventoryReport_() {
   $('inventoryCount').textContent = rows.length.toLocaleString('id-ID') + ' aset';
 
   const groups = [];
-  let activeGroup = '';
   rows.forEach((a, index) => {
-    const groupName = [a.kib || 'Klasifikasi belum diisi', a.kategori || 'Kelompok lainnya'].join(' — ');
-    if (groupName !== activeGroup) {
-      activeGroup = groupName;
-      groups.push('<tr class="inventory-group"><td colspan="10">' + esc(groupName) + '</td></tr>');
-    }
     const cp = inventoryCodeParts_(a);
     groups.push('<tr>' +
       '<td style="text-align:center">' + (index + 1) + '</td>' +
