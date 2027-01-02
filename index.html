@@ -881,7 +881,7 @@
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
-          <label class="text-xs font-semibold text-slate-600">Tahun Laporan
+          <label class="text-xs font-semibold text-slate-600">Filter Tahun Perolehan
             <select id="inventoryYear" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
               <option value="all">Semua Tahun Perolehan</option>
             </select>
@@ -1646,7 +1646,7 @@ function renderInventoryReport_() {
   const today = new Date();
   const dateText = 'Sumber Jaya, ' + today.toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' });
   $('inventoryReportPreview').innerHTML = '<div class="inventory-document">' +
-    '<div class="inventory-heading">PEMERINTAH KABUPATEN TANAH LAUT<br>KECAMATAN KINTAP<br>DESA SUMBER JAYA</div>' +
+    '<div class="inventory-heading">PROVINSI KALIMANTAN SELATAN<br>PEMERINTAH KABUPATEN TANAH LAUT<br>KECAMATAN KINTAP<br>DESA SUMBER JAYA</div>' +
     '<div class="inventory-heading" style="margin-top:7mm;font-size:12pt;text-decoration:underline">BUKU INVENTARIS ASET DESA</div>' +
     '<div class="inventory-heading">TAHUN ' + (chosenYear === 'all' ? 'SELURUH TAHUN PEROLEHAN' : esc(chosenYear)) + '</div>' +
     '<table class="inventory-table"><colgroup>' +
