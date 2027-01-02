@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SIMASET QR — Pemerintah Desa Sumber Jaya</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
   <link href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css" rel="stylesheet">
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3784,5 +3785,14 @@ async function init() {
 
 document.addEventListener('DOMContentLoaded', init);
 </script>
+  <script>
+    // Render Lucide icons only inside the Laporan module.
+    document.addEventListener('DOMContentLoaded', function () {
+      const reportRoot = document.getElementById('reportHome');
+      if (reportRoot && window.lucide) {
+        window.lucide.createIcons({ root: reportRoot });
+      }
+    });
+  </script>
 </body>
 </html>
