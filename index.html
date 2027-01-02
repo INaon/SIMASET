@@ -332,7 +332,17 @@
       #printCardModal.print-active .modal-box {
         box-shadow: none !important;
         max-width: 100% !important;
+        max-height: none !important;
+        height: auto !important;
+        overflow: visible !important;
         border: 1px solid #cbd5e1 !important;
+        display: block !important;
+      }
+      #printCardModal.print-active .modal-box > .overflow-y-auto {
+        overflow: visible !important;
+        max-height: none !important;
+        height: auto !important;
+        flex: none !important;
       }
       #labelPrintArea { display: grid !important; }
     }
