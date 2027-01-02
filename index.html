@@ -894,6 +894,39 @@
     </section>
     <!-- ==================== TAB: LAPORAN BUKU INVENTARIS ==================== -->
     <section id="tab-report" class="tab-panel hidden space-y-4">
+      <div id="reportHome" class="space-y-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+          <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Pusat Laporan</div>
+          <h2 class="text-2xl font-extrabold text-slate-900 mt-1">Laporan Aset Desa</h2>
+          <p class="text-sm text-slate-500 mt-1">Pilih jenis laporan yang ingin dibuka atau dicetak.</p>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wide text-slate-600 mb-3">Laporan Inventaris Aset</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <button type="button" data-report-open="inventory" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-emerald-400 hover:shadow-md transition">
+              <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4"><i data-lucide="book-open" class="w-6 h-6"></i></span>
+              <span class="block font-bold text-slate-900">Buku Inventaris Aset Desa</span><span class="block text-xs text-slate-500 mt-1">Daftar dan nilai seluruh aset milik desa.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 mt-4">Buka laporan <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+            </button>
+            <button type="button" data-report-open="kib" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-emerald-400 hover:shadow-md transition">
+              <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4"><i data-lucide="folder-open" class="w-6 h-6"></i></span>
+              <span class="block font-bold text-slate-900">Laporan KIB</span><span class="block text-xs text-slate-500 mt-1">Kartu Inventaris Barang KIB A, B, C, dan D.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 mt-4">Pilih KIB <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+            </button>
+          </div>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wide text-slate-600 mb-3">Laporan Pendukung</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <button type="button" data-report-open="kir" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition"><span class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center mb-4"><i data-lucide="clipboard-list" class="w-6 h-6"></i></span><span class="block font-bold text-slate-900">KIR</span><span class="block text-xs text-slate-500 mt-1">Kartu Inventaris Ruangan.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-blue-700 mt-4">Buka laporan <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span></button>
+            <button type="button" data-report-open="condition" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition"><span class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center mb-4"><i data-lucide="activity" class="w-6 h-6"></i></span><span class="block font-bold text-slate-900">Laporan Kondisi Barang</span><span class="block text-xs text-slate-500 mt-1">Rekap kondisi baik, rusak ringan, rusak berat, dan hilang.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-blue-700 mt-4">Buka laporan <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span></button>
+            <button type="button" data-report-open="lhi" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition"><span class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center mb-4"><i data-lucide="clipboard-check" class="w-6 h-6"></i></span><span class="block font-bold text-slate-900">LHI</span><span class="block text-xs text-slate-500 mt-1">Laporan Hasil Inventarisasi.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-blue-700 mt-4">Buka laporan <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span></button>
+          </div>
+        </div>
+      </div>
+      <div id="reportDetailView" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <button type="button" id="btnReportBack" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-emerald-700"><i data-lucide="arrow-left" class="w-4 h-4"></i> Kembali ke daftar laporan</button>
+          <span id="reportDetailLabel" class="text-xs font-semibold text-slate-500"></span>
+        </div>
       <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm no-print">
         <div id="inventoryReportIntro" class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
@@ -948,6 +981,7 @@
         <div id="inventoryReportPreview" class="inventory-preview p-3 sm:p-5">
           <div class="text-center text-sm text-slate-500 py-10">Memuat pratinjau Buku Inventaris...</div>
         </div>
+      </div>
       </div>
     </section>
   </main>
@@ -1715,6 +1749,46 @@ function printInventoryReport_() {
   document.body.classList.add('printing-inventory');
   window.print();
   window.addEventListener('afterprint', () => document.body.classList.remove('printing-inventory'), { once:true });
+}
+
+// ==================== NAVIGASI PUSAT LAPORAN ====================
+function openReportDetail_(kind) {
+  const labels = { inventory:'Buku Inventaris Aset Desa', kib:'Laporan KIB', kir:'KIR', condition:'Laporan Kondisi Barang', lhi:'Laporan Hasil Inventarisasi' };
+  $('reportHome').classList.add('hidden');
+  $('reportDetailView').classList.remove('hidden');
+  $('reportDetailLabel').textContent = labels[kind] || 'Laporan';
+  $('inventoryReportIntro').classList.toggle('hidden', kind !== 'inventory' && kind !== 'kib');
+  $('inventoryFilters').classList.toggle('hidden', kind !== 'inventory');
+  $('inventoryReportActions').classList.toggle('hidden', kind !== 'inventory');
+  $('kibReportType').value = kind === 'kib' ? 'KIB A' : 'inventory';
+  $('kibReportActions').classList.toggle('hidden', kind !== 'kib');
+  $('kibReportActions').classList.toggle('flex', kind === 'kib');
+  $('kibReportPreview').classList.add('hidden');
+  $('kibReportCount').classList.add('hidden');
+  $('inventoryReportPreview').parentElement.classList.toggle('hidden', kind !== 'inventory');
+  $('reportPlaceholder')?.remove();
+  if (kind === 'inventory') renderInventoryReport_();
+  else if (kind === 'kib') renderKibReport_();
+  else {
+    $('inventoryReportPreview').parentElement.classList.add('hidden');
+    const panel = document.createElement('div');
+    panel.id = 'reportPlaceholder';
+    panel.className = 'bg-white border border-slate-200 rounded-xl p-8 text-center shadow-sm';
+    panel.innerHTML = '<div class="font-bold text-slate-900">' + labels[kind] + '</div><p class="text-sm text-slate-500 mt-2">Menu laporan sudah disiapkan. Format dan sumber datanya akan dikembangkan pada tahap berikutnya.</p>';
+    $('reportDetailView').appendChild(panel);
+  }
+}
+function closeReportDetail_() {
+  $('reportHome').classList.remove('hidden');
+  $('reportDetailView').classList.add('hidden');
+  $('reportPlaceholder')?.remove();
+  $('inventoryReportIntro').classList.remove('hidden');
+  $('inventoryFilters').classList.remove('hidden');
+  $('inventoryReportActions').classList.remove('hidden');
+  $('kibReportActions').classList.add('hidden');
+  $('kibReportActions').classList.remove('flex');
+  $('kibReportPreview').classList.add('hidden');
+  $('inventoryReportPreview').parentElement.classList.add('hidden');
 }
 
 // ==================== LAPORAN KIB A-D SIPADES R3 ====================
@@ -3284,6 +3358,8 @@ function bindEvents() {
   $('btnPreviewInventory').addEventListener('click', renderInventoryReport_);
   $('btnPrintInventory').addEventListener('click', printInventoryReport_);
   $('kibReportType').addEventListener('change', renderKibReport_);
+  document.querySelectorAll('[data-report-open]').forEach(btn => btn.addEventListener('click', () => openReportDetail_(btn.dataset.reportOpen)));
+  $('btnReportBack').addEventListener('click', closeReportDetail_);
   $('btnPreviewKib').addEventListener('click', renderKibReport_);
   $('btnPrintKib').addEventListener('click', printKibReport_);
   $('inventoryYear').addEventListener('change', renderInventoryReport_);
