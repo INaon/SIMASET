@@ -1827,7 +1827,7 @@ function renderKibReport_() {
     ['No. Kode Lokasi',(settings.kodeLokasi || '63.01.07.2010.') + (String(settings.kodeLokasi || '').endsWith('.') ? '' : '.')]
   ].map(x => '<div><strong style="display:inline-block;width:27mm">' + x[0] + '</strong> : ' + esc(x[1]) + '</div>').join('');
   const val = v => kibCell_(v);
-  const regValue = v => { const raw = String(v ?? '').trim(); if (!raw || raw === '-') return '-'; const digits = raw.replace(/\\D/g, ''); return digits ? digits.padStart(5, '0') : raw; };
+  const regValue = v => { const raw = String(v ?? '').trim(); if (!raw || raw === '-') return '-'; const digits = raw.replace(/\D/g, ''); return digits ? digits.padStart(5, '0') : raw; };
   let headers = [], rowCells = [], widths = [], centerCols = [];
   if (type === 'KIB A') {
     headers = ['NO','JENIS BARANG / NAMA BARANG','KODE BARANG','REG','LUAS (M²)','TAHUN PEROLEH','TAHUN BUKU','ALAMAT','HAK','SERTIFIKAT','ASAL-USUL BARANG','HARGA (Rp)','KETERANGAN'];
