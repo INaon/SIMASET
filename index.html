@@ -905,33 +905,87 @@
     </section>
     <!-- ==================== TAB: LAPORAN BUKU INVENTARIS ==================== -->
     <section id="tab-report" class="tab-panel hidden space-y-4">
-      <div id="reportHome" class="space-y-5">
-        <div class="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-sm">
-          <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Pusat Laporan</div>
-          <h2 class="text-2xl font-extrabold text-slate-900 mt-1">Laporan Aset Desa</h2>
-          <p class="text-sm text-slate-500 mt-1">Pilih jenis laporan yang ingin dibuka atau dicetak.</p>
-        </div>
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wide text-slate-600 mb-3">Laporan Inventaris Aset</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            <button type="button" data-report-open="inventory" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-emerald-400 hover:shadow-md transition">
-              <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4"><i data-lucide="book-open" class="w-6 h-6"></i></span>
-              <span class="block font-bold text-slate-900">Buku Inventaris Aset Desa</span><span class="block text-xs text-slate-500 mt-1">Daftar dan nilai seluruh aset milik desa.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 mt-4">Buka laporan <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+      <div id="reportHome" class="space-y-7">
+        <section class="relative overflow-hidden rounded-2xl bg-slate-950 text-white shadow-lg">
+          <div class="absolute -right-16 -top-24 h-72 w-72 rounded-full border border-white/10"></div>
+          <div class="absolute -right-2 -top-10 h-48 w-48 rounded-full border border-emerald-400/20"></div>
+          <div class="absolute right-20 bottom-0 h-28 w-28 rounded-full bg-emerald-500/10 blur-2xl"></div>
+          <div class="relative flex flex-col gap-5 p-7 sm:p-9 lg:flex-row lg:items-center lg:justify-between">
+            <div class="max-w-2xl">
+              <div class="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-emerald-300">
+                <i data-lucide="files" class="h-3.5 w-3.5"></i> Pusat Dokumen
+              </div>
+              <h2 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">Laporan Aset Desa</h2>
+              <p class="mt-2 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">Akses, tinjau, dan cetak dokumen inventaris aset Desa Sumber Jaya dari satu tempat.</p>
+            </div>
+            <div class="hidden h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 lg:flex">
+              <i data-lucide="file-chart-column-increasing" class="h-12 w-12 text-emerald-300"></i>
+            </div>
+          </div>
+          <div class="relative flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 bg-white/[0.03] px-7 py-3 text-xs text-slate-300 sm:px-9">
+            <span class="inline-flex items-center gap-2"><i data-lucide="shield-check" class="h-4 w-4 text-emerald-300"></i> Data terintegrasi SIMASET</span>
+            <span class="inline-flex items-center gap-2"><i data-lucide="printer" class="h-4 w-4 text-emerald-300"></i> Pratinjau dan cetak PDF</span>
+          </div>
+        </section>
+
+        <section>
+          <div class="mb-4 flex items-end justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Dokumen utama</div>
+              <h3 class="mt-1 text-lg font-extrabold text-slate-900">Laporan Inventaris Aset</h3>
+              <p class="mt-1 text-sm text-slate-500">Dokumen pokok pencatatan dan pengelompokan aset desa.</p>
+            </div>
+            <span class="hidden rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 sm:inline-flex">2 jenis laporan</span>
+          </div>
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <button type="button" data-report-open="inventory" class="group relative flex min-h-[190px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">
+              <div class="flex items-start justify-between gap-4">
+                <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><i data-lucide="book-open-check" class="h-6 w-6"></i></span>
+                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Inventaris</span>
+              </div>
+              <span class="mt-5 block text-lg font-extrabold text-slate-900">Buku Inventaris Aset Desa</span>
+              <span class="mt-1 block max-w-lg text-sm leading-5 text-slate-500">Daftar inventaris dan nilai seluruh aset milik desa dalam satu laporan.</span>
+              <span class="mt-auto flex items-center gap-2 pt-5 text-sm font-bold text-emerald-700">Buka laporan <i data-lucide="arrow-up-right" class="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-0.5"></i></span>
             </button>
-            <button type="button" data-report-open="kib" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-emerald-400 hover:shadow-md transition">
-              <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4"><i data-lucide="folder-open" class="w-6 h-6"></i></span>
-              <span class="block font-bold text-slate-900">Laporan KIB</span><span class="block text-xs text-slate-500 mt-1">Kartu Inventaris Barang KIB A, B, C, dan D.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 mt-4">Pilih KIB <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+            <button type="button" data-report-open="kib" class="group relative flex min-h-[190px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">
+              <div class="flex items-start justify-between gap-4">
+                <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-emerald-300 ring-1 ring-slate-800"><i data-lucide="folder-kanban" class="h-6 w-6"></i></span>
+                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700">KIB A–D</span>
+              </div>
+              <span class="mt-5 block text-lg font-extrabold text-slate-900">Laporan Kartu Inventaris Barang</span>
+              <span class="mt-1 block max-w-lg text-sm leading-5 text-slate-500">Laporan aset berdasarkan kelompok tanah, peralatan, bangunan, serta jalan dan jaringan.</span>
+              <span class="mt-auto flex items-center gap-2 pt-5 text-sm font-bold text-emerald-700">Pilih jenis KIB <i data-lucide="arrow-up-right" class="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-0.5"></i></span>
             </button>
           </div>
-        </div>
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wide text-slate-600 mb-3">Laporan Pendukung</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            <button type="button" data-report-open="kir" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition"><span class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center mb-4"><i data-lucide="clipboard-list" class="w-6 h-6"></i></span><span class="block font-bold text-slate-900">KIR</span><span class="block text-xs text-slate-500 mt-1">Kartu Inventaris Ruangan.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-blue-700 mt-4">Buka laporan <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span></button>
-            <button type="button" data-report-open="condition" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition"><span class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center mb-4"><i data-lucide="activity" class="w-6 h-6"></i></span><span class="block font-bold text-slate-900">Laporan Kondisi Barang</span><span class="block text-xs text-slate-500 mt-1">Rekap kondisi baik, rusak ringan, rusak berat, dan hilang.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-blue-700 mt-4">Buka laporan <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span></button>
-            <button type="button" data-report-open="lhi" class="text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition"><span class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center mb-4"><i data-lucide="clipboard-check" class="w-6 h-6"></i></span><span class="block font-bold text-slate-900">LHI</span><span class="block text-xs text-slate-500 mt-1">Laporan Hasil Inventarisasi.</span><span class="inline-flex items-center gap-1 text-xs font-bold text-blue-700 mt-4">Buka laporan <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span></button>
+        </section>
+
+        <section>
+          <div class="mb-4">
+            <div class="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Dokumen pendukung</div>
+            <h3 class="mt-1 text-lg font-extrabold text-slate-900">Laporan Pengelolaan Aset</h3>
+            <p class="mt-1 text-sm text-slate-500">Dokumen pendukung untuk pencatatan ruangan, kondisi, dan hasil inventarisasi.</p>
           </div>
-        </div>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <button type="button" data-report-open="kir" class="group flex min-h-[170px] flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+              <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i data-lucide="clipboard-list" class="h-5 w-5"></i></span>
+              <span class="mt-4 block font-extrabold text-slate-900">Kartu Inventaris Ruangan</span>
+              <span class="mt-1 block text-sm leading-5 text-slate-500">Daftar barang berdasarkan ruangan dan penempatannya.</span>
+              <span class="mt-auto flex items-center gap-2 pt-4 text-sm font-bold text-blue-700">Buka laporan <i data-lucide="arrow-right" class="h-4 w-4 transition-transform group-hover:translate-x-1"></i></span>
+            </button>
+            <button type="button" data-report-open="condition" class="group flex min-h-[170px] flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+              <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i data-lucide="activity" class="h-5 w-5"></i></span>
+              <span class="mt-4 block font-extrabold text-slate-900">Laporan Kondisi Barang</span>
+              <span class="mt-1 block text-sm leading-5 text-slate-500">Rekap kondisi baik, rusak ringan, rusak berat, dan hilang.</span>
+              <span class="mt-auto flex items-center gap-2 pt-4 text-sm font-bold text-blue-700">Buka laporan <i data-lucide="arrow-right" class="h-4 w-4 transition-transform group-hover:translate-x-1"></i></span>
+            </button>
+            <button type="button" data-report-open="lhi" class="group flex min-h-[170px] flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+              <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i data-lucide="clipboard-check" class="h-5 w-5"></i></span>
+              <span class="mt-4 block font-extrabold text-slate-900">Laporan Hasil Inventarisasi</span>
+              <span class="mt-1 block text-sm leading-5 text-slate-500">Dokumentasi hasil pemeriksaan dan pencocokan data aset.</span>
+              <span class="mt-auto flex items-center gap-2 pt-4 text-sm font-bold text-blue-700">Buka laporan <i data-lucide="arrow-right" class="h-4 w-4 transition-transform group-hover:translate-x-1"></i></span>
+            </button>
+          </div>
+        </section>
       </div>
       <div id="reportDetailView" class="hidden space-y-4">
         <div class="flex items-center justify-between gap-3 no-print">
