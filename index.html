@@ -324,6 +324,7 @@
     .inventory-table th { text-align:center; vertical-align:middle; font-weight:700; }
     .inventory-table .inventory-colno { text-align:center; font-size:7pt; font-weight:400; }
     .inventory-table .inventory-group td { font-weight:700; background:#f1f5f9; }
+    .inventory-table .inventory-total-row td { font-weight:700; background:#f8fafc; border-top:2px solid #111827; }
     .inventory-signature { width:65mm; margin:12mm 0 0 auto; text-align:center; line-height:1.5; font-size:10pt; }
     .inventory-signature .sign-space { height:22mm; }
     @media print {
@@ -881,10 +882,8 @@
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
-          <label class="text-xs font-semibold text-slate-600">Filter Tahun Perolehan
-            <select id="inventoryYear" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-              <option value="all">Semua Tahun Perolehan</option>
-            </select>
+          <label class="text-xs font-semibold text-slate-600">Tahun Laporan / Tahun Cetak
+            <input id="inventoryYear" type="number" min="2000" max="2100" step="1" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
           </label>
           <div class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
             <div class="text-xs text-slate-500">Jumlah aset dalam laporan</div>
@@ -1608,22 +1607,19 @@ function inventoryKet_(asset) {
 }
 
 function renderInventoryReport_() {
-  const yearSelect = $('inventoryYear');
-  const years = [...new Set(assets.map(a => String(a.tahun || '').trim()).filter(Boolean))].sort((a,b) => Number(b)-Number(a));
-  const current = yearSelect.value || 'all';
-  yearSelect.innerHTML = '<option value="all">Semua Tahun Perolehan</option>' +
-    years.map(y => '<option value="' + esc(y) + '">' + esc(y) + '</option>').join('');
-  yearSelect.value = years.includes(current) ? current : 'all';
+  const yearInput = $('inventoryYear');
+  if (!yearInput.value) yearInput.value = String(new Date().getFullYear());
+  const reportYear = String(yearInput.value).trim() || String(new Date().getFullYear());
 
-  const chosenYear = yearSelect.value;
-  const rows = assets.filter(a => chosenYear === 'all' || String(a.tahun || '') === chosenYear)
-    .slice().sort((a,b) => String(a.kode || '').localeCompare(String(b.kode || ''), 'id'));
+  // Buku Inventaris memuat seluruh aset yang tercatat, bukan hanya aset yang diperoleh pada tahun laporan.
+  const rows = assets.slice().sort((a,b) => String(a.kode || '').localeCompare(String(b.kode || ''), 'id'));
+  const totalNilai = rows.reduce((sum, a) => sum + (Number(a.harga) || 0), 0);
   $('inventoryCount').textContent = rows.length.toLocaleString('id-ID') + ' aset';
 
-  const groups = [];
+  const bodyRows = [];
   rows.forEach((a, index) => {
     const cp = inventoryCodeParts_(a);
-    groups.push('<tr>' +
+    bodyRows.push('<tr>' +
       '<td style="text-align:center">' + (index + 1) + '</td>' +
       '<td>' + esc(cp.kode || '-') + '</td>' +
       '<td>' + esc(a.nama || '-') + '</td>' +
@@ -1632,23 +1628,27 @@ function renderInventoryReport_() {
       '<td style="text-align:center">-</td>' +
       '<td style="text-align:center">' + esc(a.tahun || '-') + '</td>' +
       '<td style="text-align:right">' + esc(a.ukuran || '-') + '</td>' +
-      '<td style="text-align:right">' + fmtRp(a.harga || 0) + '</td>' +
+      '<td style="text-align:right;white-space:nowrap">' + fmtRp(a.harga || 0) + '</td>' +
       '<td>' + esc(inventoryKet_(a)) + '</td>' +
       '</tr>');
   });
+  bodyRows.push('<tr class="inventory-total-row">' +
+    '<td colspan="8" style="text-align:right;font-weight:700">JUMLAH TOTAL NILAI ASET (' + rows.length.toLocaleString('id-ID') + ' UNIT)</td>' +
+    '<td style="text-align:right;font-weight:700;white-space:nowrap">' + fmtRp(totalNilai) + '</td>' +
+    '<td></td></tr>');
 
   const today = new Date();
   const dateText = 'Sumber Jaya, ' + today.toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' });
   $('inventoryReportPreview').innerHTML = '<div class="inventory-document">' +
     '<div class="inventory-heading">PROVINSI KALIMANTAN SELATAN<br>PEMERINTAH KABUPATEN TANAH LAUT<br>KECAMATAN KINTAP<br>DESA SUMBER JAYA</div>' +
     '<div class="inventory-heading" style="margin-top:7mm;font-size:12pt;text-decoration:underline">BUKU INVENTARIS ASET DESA</div>' +
-    '<div class="inventory-heading">TAHUN ' + (chosenYear === 'all' ? 'SELURUH TAHUN PEROLEHAN' : esc(chosenYear)) + '</div>' +
+    '<div class="inventory-heading">TAHUN ' + esc(reportYear) + '</div>' +
     '<table class="inventory-table"><colgroup>' +
     '<col style="width:4%"><col style="width:12%"><col style="width:18%"><col style="width:7%"><col style="width:10%"><col style="width:10%"><col style="width:7%"><col style="width:7%"><col style="width:10%"><col style="width:15%">' +
     '</colgroup><thead><tr>' +
     '<th>NO</th><th>KODE</th><th>NAMA BARANG</th><th>NUP</th><th>MERK/TYPE</th><th>BUKTI KEPEMILIKAN</th><th>TAHUN PEROLEHAN</th><th>UKURAN (M²)</th><th>NILAI (Rp)</th><th>KET</th>' +
     '</tr><tr class="inventory-colno">' + Array.from({length:10},(_,i)=>'<th>('+(i+1)+')</th>').join('') + '</tr></thead><tbody>' +
-    (groups.length ? groups.join('') : '<tr><td colspan="10" style="text-align:center">Tidak ada data aset untuk pilihan ini.</td></tr>') +
+    (bodyRows.length ? bodyRows.join('') : '<tr><td colspan="10" style="text-align:center">Tidak ada data aset.</td></tr>') +
     '</tbody></table>' +
     '<div class="inventory-signature">' + esc(dateText) + '<br>Kepala Desa Sumber Jaya<div class="sign-space"></div><strong><u>Muhammad Helmi</u></strong></div>' +
     '</div>';
