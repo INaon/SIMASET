@@ -301,6 +301,8 @@
     .identity-qr-box canvas,.identity-qr-box img { width:100% !important; height:100% !important; }
     .identity-print-qr small { display:block; font:7pt monospace; color:#64748b; margin-top:2mm; overflow-wrap:anywhere; }
     .identity-print-fields { flex:1 1 auto; min-width:0; overflow:hidden; }
+    .identity-print-photo-gallery { display:flex; align-items:flex-start; gap:2mm; margin-bottom:2mm; min-height:0; }
+    .identity-print-photo-gallery img { display:block; width:27mm; height:17mm; object-fit:cover; border:0.25mm solid #cbd5e1; border-radius:1mm; }
     .identity-row { display:grid; grid-template-columns:43mm 1fr; gap:3mm; padding:0.9mm 0; border-bottom:0.2mm solid #e2e8f0; font-size:8pt; line-height:1.15; }
     .identity-row span { color:#64748b; }
     .identity-row strong { font-weight:600; overflow-wrap:anywhere; }
@@ -1768,7 +1770,7 @@ function printDetailIdentityCard_() {
     <header class="identity-print-header"><small>KARTU IDENTITAS ASET DESA</small><h2>${esc(a.nama || 'Tanpa Nama')}</h2></header>
     <section class="identity-print-body">
       <div class="identity-print-qr"><div class="identity-qr-box"></div><small>${esc(a.kode || '')}</small></div>
-      <div class="identity-print-fields">${rows.map(([k,v]) => `<div class="identity-row"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</div>
+      <div class="identity-print-fields">${(Array.isArray(a.fotos) ? a.fotos.slice(0,4) : []).filter(p => p && p.url).map((p, i) => `<img src="${esc(driveImageUrl_(p))}" alt="Foto aset ${i+1}" />`).length ? `<div class="identity-print-photo-gallery">${(Array.isArray(a.fotos) ? a.fotos.slice(0,4) : []).filter(p => p && p.url).map((p, i) => `<img src="${esc(driveImageUrl_(p))}" alt="Foto aset ${i+1}" />`).join('')}</div>` : ''}${rows.map(([k,v]) => `<div class="identity-row"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</div>
     </section>
     <footer class="identity-print-footer">Pemdes Sumber Jaya Kec. Kintap Kab. Tanah Laut</footer>`;
   area.appendChild(card);
@@ -1821,7 +1823,7 @@ function printSelectedIdentityCards() {
       <header class="identity-print-header"><small>KARTU IDENTITAS ASET DESA</small><h2>${esc(a.nama || 'Tanpa Nama')}</h2></header>
       <section class="identity-print-body">
         <div class="identity-print-qr"><div class="identity-qr-box"></div><small>${esc(a.kode || '')}</small></div>
-        <div class="identity-print-fields">${rows}</div>
+        <div class="identity-print-fields">${(Array.isArray(a.fotos) ? a.fotos.slice(0,4) : []).filter(p => p && p.url).map((p, i) => `<img src="${esc(driveImageUrl_(p))}" alt="Foto aset ${i+1}" />`).length ? `<div class="identity-print-photo-gallery">${(Array.isArray(a.fotos) ? a.fotos.slice(0,4) : []).filter(p => p && p.url).map((p, i) => `<img src="${esc(driveImageUrl_(p))}" alt="Foto aset ${i+1}" />`).join('')}</div>` : ''}${rows}</div>
       </section>
       <footer class="identity-print-footer">Pemdes Sumber Jaya Kec. Kintap Kab. Tanah Laut</footer>`;
     frag.appendChild(card);
