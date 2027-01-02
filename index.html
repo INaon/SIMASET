@@ -895,18 +895,31 @@
     <!-- ==================== TAB: LAPORAN BUKU INVENTARIS ==================== -->
     <section id="tab-report" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm no-print">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div id="inventoryReportIntro" class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
             <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Laporan Aset Desa</div>
             <h2 class="text-xl font-extrabold text-slate-900 mt-1">Buku Inventaris Aset Desa</h2>
             <p class="text-sm text-slate-500 mt-1">Format inventaris 10 kolom. Data diambil langsung dari daftar aset SIMASET.</p>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button id="btnPreviewInventory" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-700">Perbarui Pratinjau</button>
-            <button id="btnPrintInventory" class="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-600">Cetak / Simpan PDF</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="kibReportType" aria-label="Pilih jenis laporan" class="min-w-[210px] border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="inventory">Buku Inventaris Aset Desa</option>
+              <option value="KIB A">Tanah (KIB A)</option>
+              <option value="KIB B">Peralatan dan Mesin (KIB B)</option>
+              <option value="KIB C">Gedung dan Bangunan (KIB C)</option>
+              <option value="KIB D">Jalan, Irigasi dan Jaringan (KIB D)</option>
+            </select>
+            <div id="inventoryReportActions" class="flex flex-wrap gap-2">
+              <button id="btnPreviewInventory" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-700">Perbarui Pratinjau</button>
+              <button id="btnPrintInventory" class="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-600">Cetak / Simpan PDF</button>
+            </div>
+            <div id="kibReportActions" class="hidden flex-wrap gap-2">
+              <button id="btnPreviewKib" type="button" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">Perbarui Pratinjau</button>
+              <button id="btnPrintKib" type="button" class="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold">Cetak / Simpan PDF</button>
+            </div>
           </div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+        <div id="inventoryFilters" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
           <label class="text-xs font-semibold text-slate-600">Tahun Laporan / Tahun Cetak
             <input id="inventoryYear" type="number" min="2000" max="2100" step="1" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
           </label>
@@ -925,23 +938,7 @@
           </div>
         </div>
       </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-4 no-print">
-        <div class="flex flex-col sm:flex-row sm:items-end gap-3">
-          <label class="text-xs font-semibold text-slate-600 flex-1">Jenis Buku Inventaris SIPADES R3
-            <select id="kibReportType" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-              <option value="inventory">Buku Inventaris Aset Desa (Umum)</option>
-              <option value="KIB A">Tanah (KIB A)</option>
-              <option value="KIB B">Peralatan dan Mesin (KIB B)</option>
-              <option value="KIB C">Gedung dan Bangunan (KIB C)</option>
-              <option value="KIB D">Jalan, Irigasi dan Jaringan (KIB D)</option>
-            </select>
-          </label>
-          <button id="btnPreviewKib" type="button" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">Perbarui KIB</button>
-          <button id="btnPrintKib" type="button" class="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold">Cetak KIB / PDF</button>
-        </div>
-        <p class="text-xs text-slate-500 mt-2">Laporan KIB A–D menggunakan susunan kolom SIPADES R3. Data yang tidak tersedia pada basis data aset ditampilkan “-”.</p>
-        <div id="kibReportCount" class="text-xs font-semibold text-slate-700 mt-2"></div>
-      </div>
+      <div id="kibReportCount" class="hidden"></div>
       <div id="kibReportPreview" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto p-3 sm:p-5"></div>
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="no-print px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
@@ -1726,9 +1723,16 @@ function kibCode_(a) { return String(a.kode || a.id || '').trim() || '-'; }
 function renderKibReport_() {
   const type = $('kibReportType').value;
   const names = { 'KIB A':'TANAH (KIB A)', 'KIB B':'PERALATAN DAN MESIN (KIB B)', 'KIB C':'GEDUNG DAN BANGUNAN (KIB C)', 'KIB D':'JALAN, IRIGASI DAN JARINGAN (KIB D)' };
-  if (type === 'inventory') {
-    $('kibReportPreview').classList.add('hidden');
-    $('inventoryReportPreview').parentElement.classList.remove('hidden');
+  const isInventory = type === 'inventory';
+  $('inventoryReportIntro').classList.toggle('hidden', !isInventory);
+  $('inventoryFilters').classList.toggle('hidden', !isInventory);
+  $('inventoryReportActions').classList.toggle('hidden', !isInventory);
+  $('kibReportActions').classList.toggle('hidden', isInventory);
+  $('kibReportActions').classList.toggle('flex', !isInventory);
+  $('kibReportPreview').classList.toggle('hidden', isInventory);
+  $('inventoryReportPreview').parentElement.classList.toggle('hidden', !isInventory);
+  $('kibReportCount').classList.toggle('hidden', isInventory);
+  if (isInventory) {
     $('kibReportCount').textContent = '';
     return;
   }
