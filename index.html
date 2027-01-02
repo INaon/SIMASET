@@ -359,8 +359,10 @@
       body.printing-kib .app-shell, body.printing-kib .app-main, body.printing-kib #tab-report, body.printing-kib #reportDetailView { width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; overflow:visible !important; }
       body.printing-kib #kibReportCount { display:none !important; }
       body.printing-kib .kib-document { box-sizing:border-box !important; width:100% !important; min-width:0 !important; max-width:100% !important; margin:0 !important; padding:0 !important; overflow:visible !important; }
-      body.printing-kib .kib-table { box-sizing:border-box !important; width:100% !important; max-width:100% !important; font-size:5.6pt !important; }
-      body.printing-kib .kib-table th, body.printing-kib .kib-table td { box-sizing:border-box !important; }
+      body.printing-kib .kib-table { box-sizing:border-box !important; width:100% !important; max-width:100% !important; font-size:5.6pt !important; border-collapse:separate !important; border-spacing:0 !important; border:0.4mm solid #000 !important; }
+      body.printing-kib .kib-table th, body.printing-kib .kib-table td { box-sizing:border-box !important; border-top:0.25mm solid #000 !important; border-left:0.25mm solid #000 !important; border-right:0.25mm solid #000 !important; border-bottom:0.25mm solid #000 !important; }
+      body.printing-kib .kib-table th:last-child, body.printing-kib .kib-table td:last-child { border-right:0.6mm solid #000 !important; }
+      body.printing-kib .kib-table tr:last-child td { border-bottom:0.6mm solid #000 !important; }
       body.printing-kib .kib-table thead { display:table-header-group; }
       body.printing-kib .kib-table tr { break-inside:avoid; page-break-inside:avoid; }
       body.printing-inventory > * { display:none !important; }
