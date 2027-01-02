@@ -1729,6 +1729,54 @@ function closeDetail() {
   }
 }
 
+// ==================== CETAK KARTU IDENTITAS DARI DETAIL QR ====================
+function printDetailIdentityCard_() {
+  const a = assets.find(x => x.id === currentDetailId);
+  if (!a) {
+    toast('Data aset tidak ditemukan.', 'error');
+    return;
+  }
+
+  const area = $('bulkCardPrintArea');
+  area.innerHTML = '';
+  const desa = settings.desa || 'Sumber Jaya';
+  const wilayah = `Kec. ${settings.kecamatan || 'Kintap'}, Kab. ${settings.kabupaten || 'Tanah Laut'}`;
+  const rows = [
+    ['Golongan', `${a.kib} — ${a.kategori || KIB_CATEGORIES[a.kib] || ''}`],
+    ['Kode / Register', `${a.kode}(Reg.${String(a.reg || a.kode.split('.').pop()).padStart(5, '0')})`],
+    ['Merk / Tipe / Konstr.', a.merk || '-'],
+    ['Ukuran / Luas / CC', a.ukuran || '-'],
+    ['Bahan', a.bahan || '-'],
+    ['Tahun Perolehan', a.tahun || '-'],
+    ['Asal-Usul', a.asal || '-'],
+    ['Nilai Perolehan', fmtRp(a.harga)],
+    ['Kondisi', a.kondisi || 'Baik'],
+    ['Lokasi / Alamat', a.lokasi || '-'],
+    ['Pengguna / PJ', a.pj || '-']
+  ];
+  if (a.polisi) rows.push(['No. Polisi', a.polisi]);
+  if (a.bpkb) rows.push(['No. BPKB', a.bpkb]);
+  if (a.rangka) rows.push(['No. Rangka', a.rangka]);
+  if (a.mesin) rows.push(['No. Mesin', a.mesin]);
+  if (a.ket) rows.push(['Keterangan', a.ket]);
+
+  const card = document.createElement('article');
+  card.className = 'identity-print-card';
+  card.innerHTML = `
+    <header class="identity-print-header"><small>KARTU IDENTITAS ASET DESA</small><h2>${esc(a.nama || 'Tanpa Nama')}</h2></header>
+    <section class="identity-print-body">
+      <div class="identity-print-qr"><div class="identity-qr-box"></div><small>${esc(a.kode || '')}</small></div>
+      <div class="identity-print-fields">${rows.map(([k,v]) => `<div class="identity-row"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</div>
+    </section>
+    <footer class="identity-print-footer">Pemdes Sumber Jaya Kec. Kintap Kab. Tanah Laut</footer>`;
+  area.appendChild(card);
+  renderQrInto(card.querySelector('.identity-qr-box'), getQrPayload(a), 190);
+
+  document.body.classList.remove('printing-detail-card');
+  document.body.classList.add('printing-identity-cards');
+  window.setTimeout(() => window.print(), 350);
+}
+
 // ==================== CETAK KARTU IDENTITAS MASSAL ====================
 function printSelectedIdentityCards() {
   const list = assets.filter(a => selectedIds.has(a.id));
@@ -3025,11 +3073,7 @@ function bindEvents() {
   $('btnDetailEdit').addEventListener('click', () => {
     if (currentDetailId) openEdit(currentDetailId);
   });
-  $('btnDetailPrint').addEventListener('click', () => {
-    document.body.classList.add('printing-detail-card');
-    $('printCardModal').classList.add('print-active');
-    window.print();
-  });
+  $('btnDetailPrint').addEventListener('click', printDetailIdentityCard_);
   window.addEventListener('afterprint', () => {
     $('printCardModal').classList.remove('print-active');
     document.body.classList.remove('printing-detail-card', 'printing-identity-cards');
