@@ -1859,9 +1859,11 @@ async function saveAssetForm(e) {
     saveAssetsLocalOnly();
     const photoSlots = Object.keys(pendingAssetPhotos_).map(Number).sort((a, b) => a - b);
     if (photoSlots.length) {
+      let failedPhotoSlot = null;
       try {
         for (let i = 0; i < photoSlots.length; i++) {
           const slot = photoSlots[i];
+          failedPhotoSlot = slot;
           if (saveButton) saveButton.textContent = `Mengunggah foto ${i + 1}/${photoSlots.length}...`;
           toast(`Mengunggah foto slot ${slot} (${i + 1}/${photoSlots.length})...`, 'info');
           const photoResult = await apiPost({
@@ -1885,7 +1887,7 @@ async function saveAssetForm(e) {
             ? latest.data.find(x => String(x.id) === String(obj.id))
             : null;
           const slotSaved = savedAsset && Array.isArray(savedAsset.fotos)
-            ? savedAsset.fotos.some(p => Number(p.urutan) === Number(photoSlots[photoSlots.length - 1]))
+            ? savedAsset.fotos.some(p => Number(p.urutan) === Number(failedPhotoSlot))
             : false;
 
           if (latest.ok && slotSaved) {
