@@ -1012,7 +1012,10 @@
         <div><h2 class="font-bold text-slate-900">Pilih Lokasi Aset</h2><p class="text-xs text-slate-500">Geser peta atau tarik penanda merah ke titik aset.</p></div>
         <button type="button" id="btnCloseAssetMap" class="text-slate-500 hover:text-slate-900 text-2xl leading-none" aria-label="Tutup">&times;</button>
       </div>
-      <div id="assetMapCanvas" class="w-full h-[55vh] min-h-[320px] max-h-[560px]"></div>
+      <div class="relative">
+        <div id="assetMapCanvas" class="w-full h-[55vh] min-h-[320px] max-h-[560px]"></div>
+        <div id="assetMapStatus" class="hidden absolute left-3 right-3 bottom-3 z-10 rounded-lg border border-amber-300 bg-white/95 px-3 py-2 text-xs text-slate-800 shadow-lg"></div>
+      </div>
       <div class="px-4 py-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center gap-3">
         <div class="text-xs text-slate-600 flex-1"><span class="font-semibold">Latitude:</span> <span id="assetMapLat">-</span><span class="ml-3 font-semibold">Longitude:</span> <span id="assetMapLng">-</span></div>
         <div class="flex gap-2 justify-end">
@@ -2157,14 +2160,23 @@ function openAssetMapPicker_() {
   assetMapPicker_ = null; assetMapMarker_ = null;
   mapboxgl.accessToken = 'pk.eyJ1Ijoia2hhbnphIiwiYSI6ImNteWQ1aGt4aDFq' + 'ancyenByc3p2ZDR4Y3oifQ.-z6voFDZg-HldYlAbQR6DQ';
   assetMapPicker_ = new mapboxgl.Map({container:'assetMapCanvas',style:'mapbox://styles/mapbox/satellite-streets-v12',center:initial,zoom:hasInput?17:12});
+  const mapStatus = $('assetMapStatus');
+  mapStatus.classList.add('hidden');
+  mapStatus.textContent = '';
   let mapErrorShown = false;
   assetMapPicker_.on('error', event => {
-    console.error('SIMASET Mapbox error:', event && event.error ? event.error : event);
+    const error = event && event.error ? event.error : event;
+    console.error('SIMASET Mapbox error:', error);
     if (!mapErrorShown) {
       mapErrorShown = true;
-      const detail = event && event.error && event.error.message ? event.error.message : 'Periksa koneksi internet atau izin token Mapbox.';
-      toast('Citra satelit gagal dimuat: ' + detail, 'error');
+      const detail = error && error.message ? error.message : 'Tidak ada detail kesalahan dari Mapbox.';
+      mapStatus.textContent = 'Peta gagal dimuat: ' + detail + ' | Periksa token Mapbox, izin URL, dan koneksi internet.';
+      mapStatus.classList.remove('hidden');
     }
+  });
+  assetMapPicker_.on('load', () => {
+    mapStatus.classList.add('hidden');
+    mapStatus.textContent = '';
   });
   assetMapPicker_.addControl(new mapboxgl.NavigationControl(), 'top-right');
   assetMapPicker_.resize();
