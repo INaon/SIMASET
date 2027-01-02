@@ -1763,6 +1763,7 @@ function openReportDetail_(kind) {
   $('inventoryFilters').classList.toggle('hidden', kind !== 'inventory');
   $('inventoryReportActions').classList.toggle('hidden', kind !== 'inventory');
   $('kibReportType').value = kind === 'kib' ? 'KIB A' : 'inventory';
+  $('kibReportType').classList.toggle('hidden', kind !== 'kib');
   $('kibReportActions').classList.toggle('hidden', kind !== 'kib');
   $('kibReportActions').classList.toggle('flex', kind === 'kib');
   $('kibReportPreview').classList.add('hidden');
