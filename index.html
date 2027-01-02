@@ -885,6 +885,11 @@
           <label class="text-xs font-semibold text-slate-600">Tahun Laporan / Tahun Cetak
             <input id="inventoryYear" type="number" min="2000" max="2100" step="1" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
           </label>
+          <label class="text-xs font-semibold text-slate-600">Filter Tahun Perolehan Aset
+            <select id="inventoryAcquisitionYear" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="all">Seluruh Tahun Perolehan (Semua Aset)</option>
+            </select>
+          </label>
           <div class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
             <div class="text-xs text-slate-500">Jumlah aset dalam laporan</div>
             <div id="inventoryCount" class="text-lg font-bold text-slate-900">0</div>
@@ -1611,8 +1616,16 @@ function renderInventoryReport_() {
   if (!yearInput.value) yearInput.value = String(new Date().getFullYear());
   const reportYear = String(yearInput.value).trim() || String(new Date().getFullYear());
 
-  // Buku Inventaris memuat seluruh aset yang tercatat, bukan hanya aset yang diperoleh pada tahun laporan.
-  const rows = assets.slice().sort((a,b) => String(a.kode || '').localeCompare(String(b.kode || ''), 'id'));
+  const acquisitionSelect = $('inventoryAcquisitionYear');
+  const years = [...new Set(assets.map(a => String(a.tahun || '').trim()).filter(Boolean))].sort((a,b) => Number(b)-Number(a));
+  const selectedAcquisitionYear = acquisitionSelect.value || 'all';
+  acquisitionSelect.innerHTML = '<option value="all">Seluruh Tahun Perolehan (Semua Aset)</option>' +
+    years.map(y => '<option value="' + esc(y) + '">' + esc(y) + '</option>').join('');
+  acquisitionSelect.value = years.includes(selectedAcquisitionYear) ? selectedAcquisitionYear : 'all';
+
+  // Tahun laporan hanya menjadi tahun dokumen; filter perolehan menentukan cakupan aset.
+  const rows = assets.filter(a => acquisitionSelect.value === 'all' || String(a.tahun || '') === acquisitionSelect.value)
+    .slice().sort((a,b) => String(a.kode || '').localeCompare(String(b.kode || ''), 'id'));
   const totalNilai = rows.reduce((sum, a) => sum + (Number(a.harga) || 0), 0);
   $('inventoryCount').textContent = rows.length.toLocaleString('id-ID') + ' aset';
 
@@ -1643,6 +1656,7 @@ function renderInventoryReport_() {
     '<div class="inventory-heading">PROVINSI KALIMANTAN SELATAN<br>PEMERINTAH KABUPATEN TANAH LAUT<br>KECAMATAN KINTAP<br>DESA SUMBER JAYA</div>' +
     '<div class="inventory-heading" style="margin-top:7mm;font-size:12pt;text-decoration:underline">BUKU INVENTARIS ASET DESA</div>' +
     '<div class="inventory-heading">TAHUN ' + esc(reportYear) + '</div>' +
+    '<div class="inventory-heading" style="font-size:9pt;font-weight:400">Cakupan: ' + (acquisitionSelect.value === 'all' ? 'Seluruh Tahun Perolehan' : 'Aset Tahun Perolehan ' + esc(acquisitionSelect.value)) + '</div>' +
     '<table class="inventory-table"><colgroup>' +
     '<col style="width:4%"><col style="width:12%"><col style="width:18%"><col style="width:7%"><col style="width:10%"><col style="width:10%"><col style="width:7%"><col style="width:7%"><col style="width:10%"><col style="width:15%">' +
     '</colgroup><thead><tr>' +
@@ -3166,6 +3180,7 @@ function bindEvents() {
   $('btnPreviewInventory').addEventListener('click', renderInventoryReport_);
   $('btnPrintInventory').addEventListener('click', printInventoryReport_);
   $('inventoryYear').addEventListener('change', renderInventoryReport_);
+  $('inventoryAcquisitionYear').addEventListener('change', renderInventoryReport_);
 
   // Search & filters
   ['searchInput'].forEach(id => $(id).addEventListener('input', () => { currentPage = 1; renderTable(); }));
