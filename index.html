@@ -1926,7 +1926,7 @@ function driveImageUrl_(photo) {
   const raw = String(photo.url || '');
   const match = raw.match(/[-\w]{25,}/);
   const fileId = match ? match[0] : '';
-  return fileId ? 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(fileId) : raw;
+  return fileId ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fileId) + '&sz=w1000' : raw;
 }
 
 function renderAssetPhotoManager_(photos) {
