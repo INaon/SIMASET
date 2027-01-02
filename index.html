@@ -1931,13 +1931,47 @@ async function saveAssetForm(e) {
           failedPhotoSlot = slot;
           if (saveButton) saveButton.textContent = `Mengunggah foto ${i + 1}/${photoSlots.length}...`;
           toast(`Mengunggah foto slot ${slot} (${i + 1}/${photoSlots.length})...`, 'info');
-          const photoResult = await apiPost({
-            action: 'uploadAssetPhoto',
-            asset_id: obj.id,
-            urutan: slot,
-            data_url: pendingAssetPhotos_[slot],
-            keterangan: ''
-          });
+
+          let photoResult = null;
+          let uploadError = null;
+          for (let attempt = 1; attempt <= 2; attempt++) {
+            try {
+              photoResult = await apiPost({
+                action: 'uploadAssetPhoto',
+                asset_id: obj.id,
+                urutan: slot,
+                data_url: pendingAssetPhotos_[slot],
+                keterangan: ''
+              });
+              uploadError = null;
+              break;
+            } catch (err) {
+              uploadError = err;
+              // POST bisa berhasil di server walau konfirmasi terlambat.
+              // Periksa slot ini sebelum mencoba unggah ulang.
+              try {
+                const check = await apiGet('listAssets');
+                const checkAsset = Array.isArray(check.data)
+                  ? check.data.find(x => String(x.id) === String(obj.id))
+                  : null;
+                const stored = check.ok && checkAsset && Array.isArray(checkAsset.fotos)
+                  ? checkAsset.fotos.some(p => Number(p.urutan) === Number(slot))
+                  : false;
+                if (stored) {
+                  photoResult = {ok:true, photos:checkAsset.fotos, verified:true};
+                  uploadError = null;
+                  break;
+                }
+              } catch (checkError) {
+                console.warn('[SIMASET] Verifikasi foto slot ' + slot + ' gagal:', checkError);
+              }
+              if (attempt < 2) {
+                toast(`Konfirmasi foto ${slot} belum diterima. Mencoba ulang...`, 'info');
+                await sleepMs(1000);
+              }
+            }
+          }
+          if (uploadError) throw new Error('Foto slot ' + slot + ' gagal diunggah: ' + uploadError.message);
           if (photoResult && Array.isArray(photoResult.photos)) obj.fotos = photoResult.photos;
         }
         pendingAssetPhotos_ = {};
